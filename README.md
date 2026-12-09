@@ -42,7 +42,7 @@ Install the varg skill into Claude Code, Cursor, Windsurf, or any agent that sup
 # 1. Install the varg skill
 npx -y skills add vargHQ/skills --all --copy -y
 
-# 2. Set your API key (get one at varg.ai/dashboard/api; a new account made with Google sign-in gets 200 free credits, $2.00)
+# 2. Set your API key (get one at varg.ai/dashboard/api; a new account gets 200 free credits, $2.00, once it adds a card; saving it charges nothing)
 export VARG_API_KEY=varg_live_xxx
 
 # 3. Create your first video
@@ -313,7 +313,7 @@ From the npm package (`bunx vargai …`) the same commands work as `vargai mcp <
 VARG_API_KEY=varg_live_xxx
 ```
 
-Get your API key at [varg.ai/dashboard/api](https://varg.ai/dashboard/api). A new account made with Google sign-in gets 200 free credits ($2.00) once it finishes onboarding; after that you pay each model's provider price, listed at [varg.ai/models](https://varg.ai/models). Bun auto-loads `.env` files.
+Get your API key at [varg.ai/dashboard/api](https://varg.ai/dashboard/api). A new account gets 200 free credits ($2.00) once it adds a card the bank confirms (saving the card charges nothing); after that you pay each model's provider price, listed at [varg.ai/models](https://varg.ai/models). Bun auto-loads `.env` files.
 
 <details>
 <summary>Bring your own keys (optional)</summary>
