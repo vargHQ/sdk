@@ -740,7 +740,7 @@ createVideoAd();
 
 | model type | models |
 |---|---|
-| `imageModel` | `ideogram-v4-5`, `ideogram-v4-5/edit`, `gpt-image-2-5`, `gpt-image-2-5/edit`, `mai-image-2-5`, `mai-image-2-5/edit`, `seedream-5-pro`, `seedream-5-pro/edit`, `nano-banana-pro`, `nano-banana-pro/edit`, `nano-banana-2`, `nano-banana-2/edit`, `flux-pro`, `flux-dev`, `flux-schnell`, `seedream-v4.5/edit`, `qwen-image-2`, `qwen-image-2-pro`, `grok-imagine-image`, `phota`, `phota/edit`, `seedvr`, `recraft-clarity`, `topaz` |
+| `imageModel` | `nano-banana-3` (default of `generateImage`), `nano-banana-3/edit`, `ideogram-v4-5`, `ideogram-v4-5/edit`, `gpt-image-2-5`, `gpt-image-2-5/edit`, `mai-image-2-5`, `mai-image-2-5/edit`, `seedream-5-pro`, `seedream-5-pro/edit`, `nano-banana-pro`, `nano-banana-pro/edit`, `nano-banana-2`, `nano-banana-2/edit`, `flux-pro`, `flux-dev`, `flux-schnell`, `seedream-v4.5/edit`, `qwen-image-2`, `qwen-image-2-pro`, `grok-imagine-image`, `phota`, `phota/edit`, `seedvr`, `recraft-clarity`, `topaz` |
 | `videoModel` | `kling-v3`, `kling-v3-standard`, `kling-v2.6`, `kling-v2.5` |
 | `lipsyncModel` | `sync-v2-pro` |
 
@@ -800,7 +800,7 @@ seeded into the API DB are immediately callable.
 
 | model type | models |
 |---|---|
-| `imageModel` | any `/v2` image model — e.g. `mai_image_2_5`, `seedream_5_pro`, `nano-banana-pro`, `flux-pro`, `veo_3_1` |
+| `imageModel` | any `/v2` image model — e.g. `nano_banana_3` (the default image model), `mai_image_2_5`, `seedream_5_pro`, `nano-banana-pro`, `flux-pro`, `veo_3_1` |
 | `videoModel` | any `/v2` video model — e.g. `kling_v3`, `veo_3_1`, `seedance_2`, `happy_horse` |
 | `speechModel` | any `/v2` speech model — e.g. `eleven_turbo_v2` |
 | `musicModel` | any `/v2` music model |
