@@ -29,6 +29,40 @@ function resolveFalImageModel(model: string): string {
   return IMAGE_MODELS[id] ?? id;
 }
 
+/** The image model generateImage uses when none is named: Nano Banana 3. */
+export const DEFAULT_FAL_IMAGE_MODEL = "nano-banana-3";
+
+/** fal's size presets as aspect ratios, for models that take a ratio. */
+const PRESET_ASPECT_RATIOS: Record<string, string> = {
+  square_hd: "1:1",
+  square: "1:1",
+  portrait_4_3: "3:4",
+  portrait_16_9: "9:16",
+  landscape_4_3: "4:3",
+  landscape_16_9: "16:9",
+};
+
+/**
+ * The size half of a text-to-image input. Nano Banana 3 takes `aspect_ratio`
+ * (no `image_size`): a preset becomes its ratio, a ratio passes through, and
+ * anything else falls back to 4:3 (the old landscape_4_3 default). Every other
+ * model keeps `image_size`, as before.
+ */
+export function falImageSizeInput(
+  modelId: string,
+  prompt: string,
+  imageSize?: string,
+): Record<string, unknown> {
+  if (modelId === "google/nano-banana-3") {
+    const size = imageSize || "landscape_4_3";
+    const ratio = /^\d+:\d+$/.test(size)
+      ? size
+      : (PRESET_ASPECT_RATIOS[size] ?? "4:3");
+    return { prompt, aspect_ratio: ratio };
+  }
+  return { prompt, image_size: imageSize || "landscape_4_3" };
+}
+
 export class FalProvider extends BaseProvider {
   readonly name = "fal";
 
@@ -70,6 +104,14 @@ export class FalProvider extends BaseProvider {
       if (imageUrls && imageUrls.length > 0) {
         return "fal-ai/nano-banana-pro/edit";
       }
+    }
+    // Nano Banana 3: route to /edit when image_urls are provided
+    if (model === "google/nano-banana-3") {
+      const imageUrls = inputs.image_urls as string[] | undefined;
+      if (imageUrls && imageUrls.length > 0) {
+        return "google/nano-banana-3/edit";
+      }
+      return "google/nano-banana-3";
     }
     // Nano Banana 2: route to /edit when image_urls are provided, otherwise use base t2i endpoint
     if (model === "fal-ai/nano-banana-2") {
@@ -260,16 +302,14 @@ export class FalProvider extends BaseProvider {
     // Resolve SDK aliases (e.g. "mai-image-2.5", "nano-banana-pro") to fal
     // upstream endpoints. Unknown / "raw:"-prefixed / already-upstream ids
     // pass through unchanged. Mirrors IMAGE_MODELS in ai-sdk/providers/fal.ts.
-    const modelId = resolveFalImageModel(args.model || "fal-ai/flux-pro/v1.1");
+    // Default: Nano Banana 3 (Google, 2026-12-08), varg's default image model.
+    const modelId = resolveFalImageModel(args.model || DEFAULT_FAL_IMAGE_MODEL);
 
     console.log(`[fal] generating image with ${modelId}`);
     console.log(`[fal] prompt: ${args.prompt}`);
 
     const result = await fal.subscribe(modelId, {
-      input: {
-        prompt: args.prompt,
-        image_size: args.imageSize || "landscape_4_3",
-      },
+      input: falImageSizeInput(modelId, args.prompt, args.imageSize),
       logs: true,
       onQueueUpdate: (update) => {
         if (update.status === "IN_PROGRESS") {
@@ -289,7 +329,7 @@ export class FalProvider extends BaseProvider {
     imageUrl: string;
     aspectRatio?: string;
   }) {
-    const modelId = "fal-ai/nano-banana-pro/edit";
+    const modelId = "google/nano-banana-3/edit";
 
     console.log(`[fal] starting image-to-image: ${modelId}`);
 

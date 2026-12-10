@@ -254,6 +254,10 @@ export const IMAGE_MODELS: Record<string, string> = {
   // ── Recraft ─────────────────────────────────────────────────────────────
   "recraft-v3": "fal-ai/recraft/v3/text-to-image",
   "recraft-v4-pro": "fal-ai/recraft/v4/pro/text-to-image",
+  // ── Nano Banana 3 (Google, 2026-12-08): varg's default image model ──────
+  // "nano-banana-3" auto-routes to /edit when files are passed.
+  "nano-banana-3": "google/nano-banana-3",
+  "nano-banana-3/edit": "google/nano-banana-3/edit",
   // ── Nano Banana (Google Gemini 3 Pro Image) ─────────────────────────────
   "nano-banana-pro": "fal-ai/nano-banana-pro",
   "nano-banana-pro/edit": "fal-ai/nano-banana-pro/edit",
@@ -406,6 +410,11 @@ export function resolveImageEndpoint(
   // Nano Banana 2: route to /edit when images are provided, base endpoint for t2i
   if (id === "nano-banana-2" && hasFiles) {
     return "fal-ai/nano-banana-2/edit";
+  }
+
+  // Nano Banana 3: the same split, on Google's fal endpoints
+  if (id === "nano-banana-3" && hasFiles) {
+    return "google/nano-banana-3/edit";
   }
 
   // Ideogram 4.5: t2i takes no images at all — files always mean /edit

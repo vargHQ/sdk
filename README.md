@@ -98,7 +98,7 @@ import { varg } from "vargai/ai";
 
 const character = Image({
   prompt: "cute kawaii orange cat, round body, big eyes, Pixar style",
-  model: varg.imageModel("nano-banana-pro"),
+  model: varg.imageModel("nano-banana-3"),
   aspectRatio: "9:16",
 });
 
@@ -129,7 +129,7 @@ import { Render, Clip, Image, Video, Speech, Captions, Music } from "vargai/reac
 import { varg } from "vargai/ai";
 
 const character = Image({
-  model: varg.imageModel("nano-banana-pro"),
+  model: varg.imageModel("nano-banana-3"),
   prompt: "friendly robot, blue metallic, expressive eyes",
   aspectRatio: "9:16",
 });
@@ -168,7 +168,7 @@ const voiceover = Speech({
 
 const baseCharacter = Image({
   prompt: "woman, sleek black bob hair, fitted black t-shirt, natural look",
-  model: varg.imageModel("nano-banana-pro"),
+  model: varg.imageModel("nano-banana-3"),
   aspectRatio: "9:16",
 });
 
@@ -257,6 +257,7 @@ import { varg } from "vargai/ai";
 
 | Model | Use case | Credits |
 |-------|----------|---------|
+| `varg.imageModel("nano-banana-3")` | Default: precise lettering, transparent PNGs, edits with `images`, up to 8K | 5 |
 | `varg.imageModel("nano-banana-pro")` | Versatile, fast | 5 |
 | `varg.imageModel("nano-banana-pro/edit")` | Image-to-image editing | 5 |
 | `varg.imageModel("flux-schnell")` | Fast generation | 5 |
@@ -336,7 +337,7 @@ See the [BYOK docs](https://docs.varg.ai/sdk/byok) for details.
 
 | Action | Model | Credits | Cost |
 |--------|-------|---------|------|
-| Image | nano-banana-pro | 5 | $0.05 |
+| Image | nano-banana-3 | 5 | $0.05 |
 | Image | flux-pro | 25 | $0.25 |
 | Video (5s) | kling-v3 | 150 | $1.50 |
 | Speech | eleven_v3 | 25 | $0.25 |

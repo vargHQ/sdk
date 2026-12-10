@@ -297,3 +297,25 @@ describe("ideogram v4.5 wiring", () => {
     ).toBeCloseTo(1.76);
   });
 });
+
+describe("nano banana 3 wiring", () => {
+  test("the alias and its canonical spelling resolve to Google's fal endpoint", () => {
+    expect(resolveImageEndpoint("nano-banana-3")).toBe("google/nano-banana-3");
+    expect(resolveImageEndpoint("nano_banana_3")).toBe("google/nano-banana-3");
+    expect(resolveImageEndpoint("nano-banana-3/edit")).toBe(
+      "google/nano-banana-3/edit",
+    );
+  });
+
+  test("files route the base alias to /edit", () => {
+    expect(resolveImageEndpoint("nano-banana-3", true)).toBe(
+      "google/nano-banana-3/edit",
+    );
+    expect(resolveImageEndpoint("nano_banana_3", true)).toBe(
+      "google/nano-banana-3/edit",
+    );
+    expect(resolveImageEndpoint("nano-banana-3", false)).toBe(
+      "google/nano-banana-3",
+    );
+  });
+});
