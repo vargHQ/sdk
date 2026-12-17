@@ -48,7 +48,7 @@ VARG_API_KEY=<your key> node examples/api/03-generate-and-trim-video.mjs "waves 
 # {"url":"https://…","source_url":"https://…","job_id":"job_…","video_job_id":"job_…","cost_usd":0.2}
 ```
 
-Generate a video and trim it, in full (about $0.20; no local ffmpeg, the cut runs on varg from the video's URL):
+Generate a video and trim it, in full (about $0.15; no local ffmpeg, the cut runs on varg from the video's URL):
 
 ```js
 // trim.mjs: run with VARG_API_KEY=<your key> node trim.mjs

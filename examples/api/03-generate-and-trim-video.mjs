@@ -4,7 +4,7 @@
  * Run:    VARG_API_KEY=<key> node examples/api/03-generate-and-trim-video.mjs "waves at dusk"
  * Calls:  POST /v2/video, then POST /v2/ffmpeg with model "trim". The trim runs
  *         on varg from the video's URL: no local ffmpeg, no download.
- * Cost:   about $0.20: $0.15 for the video (grok_imagine_1_5_lite, 480p) + $0.05 for the trim.
+ * Cost:   about $0.15: $0.10 for the video (grok_imagine_1_5_lite, 480p) + $0.05 for the trim.
  * Time:   about 1 minute.
  * Prints: one line of JSON on stdout: {"url", "source_url", "job_id", "video_job_id", "cost_usd"}.
  */

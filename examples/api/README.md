@@ -13,11 +13,11 @@ Every script prints progress on stderr and one line of JSON on stdout, for examp
 | Task | File | Endpoints | Cost and time |
 |---|---|---|---|
 | Generate an image | [`01-generate-image.mjs`](01-generate-image.mjs) | `POST /image` | about $0.05, 15-25 s |
-| Generate a video and get its URL | [`02-generate-video.mjs`](02-generate-video.mjs) | `POST /video` | about $0.15, 30-40 s |
-| Generate a video and trim it | [`03-generate-and-trim-video.mjs`](03-generate-and-trim-video.mjs) | `POST /video`, `POST /ffmpeg` (`model: "trim"`) | about $0.20, 1 min |
-| Generate a video and add music | [`04-generate-video-with-music.mjs`](04-generate-video-with-music.mjs) | `POST /video` + `POST /music` in parallel, `POST /ffmpeg` (`model: "ffmpeg"`) | about $0.23, 1 min |
+| Generate a video and get its URL | [`02-generate-video.mjs`](02-generate-video.mjs) | `POST /video` | about $0.10, 30-40 s |
+| Generate a video and trim it | [`03-generate-and-trim-video.mjs`](03-generate-and-trim-video.mjs) | `POST /video`, `POST /ffmpeg` (`model: "trim"`) | about $0.15, 1 min |
+| Generate a video and add music | [`04-generate-video-with-music.mjs`](04-generate-video-with-music.mjs) | `POST /video` + `POST /music` in parallel, `POST /ffmpeg` (`model: "ffmpeg"`) | about $0.18, 1 min |
 | Estimate costs before generating | [`05-estimate-cost.mjs`](05-estimate-cost.mjs) | `POST /estimate`, `GET /billing/balance` | free, 1-2 s |
-| Recover from a failed job | [`06-recover-from-failure.mjs`](06-recover-from-failure.mjs) | `POST /video`, `POST /jobs/{id}/retry` | about $0.15, 30-40 s |
+| Recover from a failed job | [`06-recover-from-failure.mjs`](06-recover-from-failure.mjs) | `POST /video`, `POST /jobs/{id}/retry` | about $0.10, 30-40 s |
 
 All of them wait with `GET /jobs/{id}?wait=30` through [`varg.mjs`](varg.mjs), a helper of about 180 lines to copy next to your own script: `run(path, body)` creates a job, waits for it and returns it completed; `createJob`, `waitForJob`, `api`, `outputUrl`, `costUsd` and `VargError` are the pieces.
 
@@ -49,7 +49,7 @@ The model ids are exactly `ffmpeg`, `trim`, `resize` and `slice`. Older pages sp
 
 **Do not pay twice.** Send `Idempotency-Key: <a unique string per request>` on every create. The same key returns the same job (`200`) instead of starting and charging a second one. Without it, two identical requests sent while the first is still running start two paid jobs. When a create gets no answer (a network error, a timeout), send it again with the same key.
 
-**Wait for a job.** `GET /jobs/{id}?wait=30` holds the request until the job is final or the 30 seconds are up (`wait` takes 1 to 60), then answers with the job. Call it in a loop until `status` is final. If an answer comes back in under 2 seconds and the job is still running, pause 3 seconds before the next read. A wait that times out does not mean the job failed: keep the job id and read it again. Never resubmit a job because a read failed or timed out.
+**Wait for a job.** `GET /jobs/{id}?wait=30` holds the request until the job is final or the 30 seconds are up (`wait` takes 1 to 50), then answers with the job. Call it in a loop until `status` is final. If an answer comes back in under 2 seconds and the job is still running, pause 3 seconds before the next read. A wait that times out does not mean the job failed: keep the job id and read it again. Never resubmit a job because a read failed or timed out.
 
 **Read the result.** A job looks like `{ "id", "status", "stage", "error", "output": { "outputs": [ { "url", "media_type" } ] }, "actual_cost_cents", "attempts": [ { "n", "status", "reason", "reason_code" } ] }`. `status` is `queued`, `running`, `awaiting_confirmation`, `completed`, `failed` or `cancelled`; the last three are final. The file is at `output.outputs[0].url`. `actual_cost_cents` is what was charged: 1 credit = 1 cent, and a failed or cached job costs 0.
 

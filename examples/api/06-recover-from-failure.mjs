@@ -3,7 +3,7 @@
  *
  * Run:    VARG_API_KEY=<key> node examples/api/06-recover-from-failure.mjs "waves at dusk" [idempotency-key]
  * Calls:  POST /v2/video, GET /v2/jobs/{id}?wait=30, and POST /v2/jobs/{id}/retry when a failure is worth retrying.
- * Cost:   about $0.15 (grok_imagine_1_5_lite, 5 s, 480p). A failed job costs nothing, and so does a refused one.
+ * Cost:   about $0.10 (grok_imagine_1_5_lite, 5 s, 480p). A failed job costs nothing, and so does a refused one.
  * Time:   30 to 40 seconds, longer when it retries.
  * Prints: one line of JSON on stdout: {"url", "job_id", "cost_usd", "retries"}.
  *         On a failure it cannot recover from: one line on stderr and exit code 1.

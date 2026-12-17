@@ -4,7 +4,7 @@
  * Run:    VARG_API_KEY=<key> node examples/api/04-generate-video-with-music.mjs "waves at dusk" "calm ambient piano"
  * Calls:  POST /v2/video and POST /v2/music in parallel, then POST /v2/ffmpeg
  *         with model "ffmpeg" (any ffmpeg command, run on varg from URLs).
- * Cost:   about $0.23: $0.15 video (grok_imagine_1_5_lite, 480p) + $0.03 music (10 s) + $0.05 ffmpeg.
+ * Cost:   about $0.18: $0.10 video (grok_imagine_1_5_lite, 480p) + $0.03 music (10 s) + $0.05 ffmpeg.
  * Time:   about 1 minute.
  * Prints: one line of JSON on stdout: {"url", "video_url", "music_url", "job_id", "cost_usd"}.
  */
