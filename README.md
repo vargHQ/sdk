@@ -28,7 +28,57 @@
 > vargai get_tool ffmpeg          # the ffmpeg tool's input, for call_tool
 > ```
 >
-> The rest of this README describes the deprecated JSX API.
+> The rest of this README describes the deprecated JSX API, after one section on calling the API directly.
+
+## Use the API from any language (Node.js, Python, curl)
+
+The varg API is plain HTTPS and JSON: `POST` a job, wait for it, read the file's URL. [`examples/api/`](examples/api/) has six runnable scripts with no dependencies. They run on Node.js 18+ (`node file.mjs`) and on Bun, and each is tested against a stand-in API on both.
+
+| Task | Example | Endpoints |
+|---|---|---|
+| Generate an image | [`01-generate-image.mjs`](examples/api/01-generate-image.mjs) | `POST /v2/image` |
+| Generate a video and get its URL | [`02-generate-video.mjs`](examples/api/02-generate-video.mjs) | `POST /v2/video` |
+| Generate a video and trim it | [`03-generate-and-trim-video.mjs`](examples/api/03-generate-and-trim-video.mjs) | `POST /v2/video`, `POST /v2/ffmpeg` (`model: "trim"`) |
+| Generate a video and add music | [`04-generate-video-with-music.mjs`](examples/api/04-generate-video-with-music.mjs) | `POST /v2/video`, `POST /v2/music`, `POST /v2/ffmpeg` (`model: "ffmpeg"`) |
+| Estimate costs before generating | [`05-estimate-cost.mjs`](examples/api/05-estimate-cost.mjs) | `POST /v2/estimate`, `GET /v2/billing/balance` |
+| Recover from a failed job | [`06-recover-from-failure.mjs`](examples/api/06-recover-from-failure.mjs) | `POST /v2/jobs/{id}/retry` |
+
+```bash
+VARG_API_KEY=<your key> node examples/api/03-generate-and-trim-video.mjs "waves at dusk"
+# {"url":"https://…","source_url":"https://…","job_id":"job_…","video_job_id":"job_…","cost_usd":0.2}
+```
+
+Generate a video and trim it, in full (about $0.15; no local ffmpeg, the cut runs on varg from the video's URL):
+
+```js
+// trim.mjs: run with VARG_API_KEY=<your key> node trim.mjs
+import { randomUUID } from "node:crypto";
+
+const api = (path, init = {}) =>
+  fetch(`https://api.varg.ai/v2${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${process.env.VARG_API_KEY}`, "Content-Type": "application/json", ...init.headers },
+  }).then((res) => res.json());
+
+async function run(path, body) {
+  // The same Idempotency-Key never starts (or charges) a second job.
+  let job = await api(path, { method: "POST", headers: { "Idempotency-Key": randomUUID() }, body: JSON.stringify(body) });
+  while (job.status === "queued" || job.status === "running") {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    job = await api(`/jobs/${job.id}?wait=30`); // held until the job is final, up to 30 s
+  }
+  if (job.status !== "completed") throw new Error(JSON.stringify(job.error));
+  return job.output.outputs[0].url;
+}
+
+const video = await run("/video", { model: "grok_imagine_1_5_lite", prompt: "waves at dusk", duration: 5, resolution: "480p" });
+const trimmed = await run("/ffmpeg", { model: "trim", url: video, start: 0, end: 3 });
+console.log(trimmed);
+```
+
+The ffmpeg tool has four models: `trim`, `resize`, `slice` and `ffmpeg` (any command, for example music on a video). [`examples/api/README.md`](examples/api/README.md) lists their bodies, the error codes and how to retry without paying twice; [`varg.mjs`](examples/api/varg.mjs) is the same loop with retries and timeouts. The same recipes with curl are at [docs.varg.ai/api/recipes](https://docs.varg.ai/api/recipes).
+
+The `vargai` npm package itself needs [Bun](https://bun.sh): it ships TypeScript sources, so `npm install vargai` succeeds but Node.js cannot import it. The examples above do not use the package and run on plain Node.js 18+.
 
 **varg** is an open-source TypeScript SDK for AI video generation. One API key, one API — generate images, video, speech, music, lipsync, and captions through `varg.*` providers. Write videos as JSX components (like React), render locally or in the cloud.
 
@@ -57,7 +107,8 @@ The agent writes declarative JSX, varg handles AI generation + caching + renderi
 # Install with bun (recommended)
 bun install vargai ai
 
-# Or with npm
+# Or with npm (the install works, but the package ships TypeScript sources:
+# run your code with Bun, not Node.js; for Node.js see "Use the API from any language")
 npm install vargai ai
 
 # Set up project (auth, skills, cache dirs)
