@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { fal as falClient } from "@fal-ai/client";
 import { calculateIdeogramV45Cost } from "../../definitions/models/ideogram-v4-5";
 import {
   applyImageFileInputs,
   computeFileHashes,
   computePendingKey,
+  createFal,
   resolveImageEndpoint,
   supportsImageAcceleration,
 } from "./fal";
@@ -317,5 +319,43 @@ describe("nano banana 3 wiring", () => {
     expect(resolveImageEndpoint("nano-banana-3", false)).toBe(
       "google/nano-banana-3",
     );
+  });
+});
+
+describe("fal transcription upload", () => {
+  test("uploads only the audio bytes, not the buffer they sit in", async () => {
+    // The audio is a 4-byte view in the middle of a 16-byte buffer, the way
+    // a small Node Buffer is a view into a shared pool.
+    const backing = new Uint8Array(16).fill(0xee);
+    backing.set([1, 2, 3, 4], 6);
+    const audio = backing.subarray(6, 10);
+
+    // createFal configures the fal client, which replaces its storage
+    // object, so the provider is made before the spies.
+    const model = createFal({ apiKey: "test" }).transcriptionModel("whisper");
+
+    let uploaded: Uint8Array | undefined;
+    const upload = spyOn(falClient.storage, "upload").mockImplementation(
+      async (file: Blob) => {
+        uploaded = new Uint8Array(await file.arrayBuffer());
+        return "https://example.com/audio.wav";
+      },
+    );
+    const subscribe = spyOn(falClient, "subscribe").mockImplementation(
+      (async () => ({ data: { text: "hello" }, requestId: "r1" })) as never,
+    );
+
+    try {
+      const result = await model.doGenerate({
+        audio,
+        mediaType: "audio/wav",
+      } as never);
+
+      expect(result.text).toBe("hello");
+      expect(uploaded).toEqual(new Uint8Array([1, 2, 3, 4]));
+    } finally {
+      upload.mockRestore();
+      subscribe.mockRestore();
+    }
   });
 });

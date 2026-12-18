@@ -517,8 +517,11 @@ async function fileToUrl(file: ImageModelV3File): Promise<string> {
   return url;
 }
 
-async function uploadBuffer(buffer: ArrayBuffer): Promise<string> {
-  return fal.storage.upload(new Blob([buffer]));
+// Takes the bytes as a view: a Blob copies only the view's own range. Its
+// backing buffer can be larger (a small Node Buffer sits in a shared pool),
+// and those other bytes must not be uploaded.
+async function uploadBuffer(bytes: Uint8Array): Promise<string> {
+  return fal.storage.upload(new Blob([bytes as BlobPart]));
 }
 
 export function computePendingKey(
@@ -1387,7 +1390,7 @@ class FalTranscriptionModel implements TranscriptionModelV3 {
         ? Uint8Array.from(atob(audio), (c) => c.charCodeAt(0))
         : audio;
 
-    const audioUrl = await uploadBuffer(audioBytes.buffer as ArrayBuffer);
+    const audioUrl = await uploadBuffer(audioBytes);
 
     const input: Record<string, unknown> = {
       audio_url: audioUrl,
