@@ -174,6 +174,48 @@ export function computeIdempotencyKey(
   return `varg-sdk-${capability}-${hashHex(canonical)}`;
 }
 
+/**
+ * Timing of retries and job reads. Exported so tests can shorten the waits;
+ * the defaults are what the SDK ships with.
+ */
+export const vargTiming = {
+  /** First pause after a failed request, in ms; doubles each time, up to 30 s. */
+  retryBaseMs: 1000,
+  /** Seconds one job read is held by the API (`GET /jobs/{id}?wait=`). */
+  waitSeconds: 30,
+  /** Pause between reads when the API answered a read at once, in ms. */
+  pollPauseMs: 2000,
+  /** How long a job may run before the SDK stops waiting for it, in ms. */
+  jobTimeoutMs: 30 * 60 * 1000,
+};
+
+/** Resends of a create or a download after no answer or a 5xx. */
+const MAX_TRANSIENT_RETRIES = 3;
+/** Failed job reads in a row before the SDK gives up on a job. */
+const MAX_READ_FAILURES = 5;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** 429 and server errors pass; any other status is the request's own fault. */
+function isTransientStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/** The pause before retry number `attempt` (from 0): Retry-After, else doubling. */
+function retryDelayMs(attempt: number, response?: Response): number {
+  const header = response?.headers.get("retry-after");
+  const retryAfter =
+    header === null || header === undefined ? NaN : Number(header);
+  if (Number.isFinite(retryAfter) && retryAfter >= 0) {
+    return Math.min(60_000, retryAfter * 1000);
+  }
+  return Math.min(30_000, vargTiming.retryBaseMs * 2 ** attempt);
+}
+
+function describeError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 async function submitJob(
   baseUrl: string,
   apiKey: string,
@@ -181,16 +223,35 @@ async function submitJob(
   params: Record<string, unknown>,
   maxRetries = 6,
 ): Promise<VargJobResponse> {
+  // Every resend carries the same key, so the API answers with the job the
+  // first send started instead of starting (and charging) a second one.
   const idempotencyKey = computeIdempotencyKey(capability, params);
+  let transientRetries = 0;
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`${baseUrl}/${capability}`, {
-      method: "POST",
-      headers: {
-        ...getHeaders(apiKey),
-        "Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify(params),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/${capability}`, {
+        method: "POST",
+        headers: {
+          ...getHeaders(apiKey),
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify(params),
+      });
+    } catch (err) {
+      // No answer at all: the job may or may not have started.
+      if (transientRetries >= MAX_TRANSIENT_RETRIES) {
+        throw new VargAPIError(
+          `varg api did not answer on ${capability}: ${describeError(err)}`,
+        );
+      }
+      const delayMs = retryDelayMs(transientRetries++);
+      console.warn(
+        `[varg] no answer on ${capability} (${describeError(err)}), resending in ${Math.round(delayMs / 1000)}s`,
+      );
+      await sleep(delayMs);
+      continue;
+    }
 
     if (response.ok) {
       return (await response.json()) as VargJobResponse;
@@ -212,7 +273,17 @@ async function submitJob(
       console.warn(
         `[varg] rate limited on ${capability}, retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/${maxRetries})`,
       );
-      await new Promise((r) => setTimeout(r, delayMs));
+      await sleep(delayMs);
+      continue;
+    }
+
+    // A server error (502, 503…) is usually over in seconds.
+    if (response.status >= 500 && transientRetries < MAX_TRANSIENT_RETRIES) {
+      const delayMs = retryDelayMs(transientRetries++, response);
+      console.warn(
+        `[varg] ${response.status} on ${capability}, resending in ${Math.round(delayMs / 1000)}s`,
+      );
+      await sleep(delayMs);
       continue;
     }
 
@@ -220,23 +291,47 @@ async function submitJob(
   }
 }
 
+/**
+ * Waits for a job to finish. Each read asks the API to hold the answer until
+ * the job is final (`?wait=`), so a job costs a few requests, not one every
+ * two seconds. A read that fails (no answer, 429, 5xx) is tried again: the
+ * job is already running and paid for, and one bad read must not lose it.
+ */
 async function pollJob(
   baseUrl: string,
   apiKey: string,
   jobId: string,
-  maxAttempts = 900,
-  intervalMs = 2000,
 ): Promise<VargJobResponse> {
-  for (let i = 0; i < maxAttempts; i++) {
-    const res = await fetch(`${baseUrl}/jobs/${jobId}`, {
-      headers: getHeaders(apiKey),
-    });
-    if (!res.ok) {
-      throw new VargAPIError(
-        `failed to poll job ${jobId}: ${res.status}`,
-        res.status,
+  const deadline = Date.now() + vargTiming.jobTimeoutMs;
+  const lost = `The job may still finish: read it with GET ${baseUrl}/jobs/${jobId}`;
+  let failures = 0;
+  while (Date.now() < deadline) {
+    const startedAt = Date.now();
+    let res: Response | undefined;
+    let failure: string;
+    try {
+      res = await fetch(
+        `${baseUrl}/jobs/${jobId}?wait=${vargTiming.waitSeconds}`,
+        { headers: getHeaders(apiKey) },
       );
+      failure = String(res.status);
+    } catch (err) {
+      failure = describeError(err);
     }
+
+    if (!res?.ok) {
+      const transient = !res || isTransientStatus(res.status);
+      if (!transient || failures >= MAX_READ_FAILURES) {
+        throw new VargAPIError(
+          `failed to poll job ${jobId}: ${failure}. ${lost}`,
+          res?.status,
+        );
+      }
+      await sleep(retryDelayMs(failures++, res));
+      continue;
+    }
+    failures = 0;
+
     const job = (await res.json()) as VargJobResponse;
     if (
       job.status === "completed" ||
@@ -245,9 +340,16 @@ async function pollJob(
     ) {
       return job;
     }
-    await new Promise((r) => setTimeout(r, intervalMs));
+    // An API that held the read needs no pause; one that answered at once
+    // (an older server that ignores `wait`) is not asked again right away.
+    const elapsed = Date.now() - startedAt;
+    if (elapsed < vargTiming.pollPauseMs) {
+      await sleep(vargTiming.pollPauseMs - elapsed);
+    }
   }
-  throw new VargAPIError(`job ${jobId} did not complete within timeout`);
+  throw new VargAPIError(
+    `job ${jobId} did not complete within ${Math.round(vargTiming.jobTimeoutMs / 60_000)} minutes. ${lost}`,
+  );
 }
 
 /**
@@ -293,18 +395,32 @@ async function downloadOutput(
 ): Promise<{ data: Uint8Array; mediaType: string; jobId: string }> {
   const out = job.output!.outputs[0]!;
   if (out.url) {
-    const res = await fetch(out.url);
-    if (!res.ok) {
-      throw new VargAPIError(
-        `failed to download from ${out.url}: ${res.status}`,
-        res.status,
-      );
+    // The job is done and paid for: a download that fails once is tried again.
+    for (let attempt = 0; ; attempt++) {
+      let res: Response | undefined;
+      let failure: string;
+      try {
+        res = await fetch(out.url);
+        failure = String(res.status);
+        if (res.ok) {
+          return {
+            data: new Uint8Array(await res.arrayBuffer()),
+            mediaType: out.media_type ?? "application/octet-stream",
+            jobId: job.id,
+          };
+        }
+      } catch (err) {
+        failure = describeError(err);
+      }
+      const transient = !res || isTransientStatus(res.status);
+      if (!transient || attempt >= MAX_TRANSIENT_RETRIES) {
+        throw new VargAPIError(
+          `failed to download from ${out.url}: ${failure}`,
+          res?.status,
+        );
+      }
+      await sleep(retryDelayMs(attempt, res));
     }
-    return {
-      data: new Uint8Array(await res.arrayBuffer()),
-      mediaType: out.media_type ?? "application/octet-stream",
-      jobId: job.id,
-    };
   }
   // Inline structured result (no file) — serialize to JSON bytes so the
   // caller's Uint8Array contract still holds.

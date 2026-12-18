@@ -78,6 +78,39 @@ console.log(trimmed);
 
 The ffmpeg tool has four models: `trim`, `resize`, `slice` and `ffmpeg` (any command, for example music on a video). [`examples/api/README.md`](examples/api/README.md) lists their bodies, the error codes and how to retry without paying twice; [`varg.mjs`](examples/api/varg.mjs) is the same loop with retries and timeouts. The same recipes with curl are at [docs.varg.ai/api/recipes](https://docs.varg.ai/api/recipes).
 
+### Write a script with the `vargai` package
+
+The same image job through the SDK. `generateImage` sends the request, waits for the job and returns the image bytes; nothing else is needed to get a finished file.
+
+```js
+// image.mjs: npm install vargai, then VARG_API_KEY=<your key> node image.mjs
+import { writeFile } from "node:fs/promises";
+import { createVarg, generateImage } from "vargai/ai";
+
+if (!process.env.VARG_API_KEY) {
+  console.error("VARG_API_KEY is not set. Create a key at https://varg.ai/dashboard/api");
+  process.exit(1);
+}
+
+const varg = createVarg({ apiKey: process.env.VARG_API_KEY });
+const { image } = await generateImage({
+  model: varg.imageModel("nano_banana_3"),
+  prompt: "a cat astronaut floating above the Earth, 35mm photo",
+  aspectRatio: "1:1",
+});
+await writeFile("cat-astronaut.png", image.uint8Array);
+console.log("saved cat-astronaut.png");
+```
+
+Four things keep such a script running everywhere:
+
+- **Import `generateImage` from `vargai/ai`**, not from `ai`. The package is built with `ai` v6 and re-exports its functions; `npm install ai` on its own installs a newer major version.
+- **Name it `.mjs`** (or put `"type": "module"` in `package.json`). The script uses `import` and top-level `await`, and `npm init -y` creates a CommonJS package, where a `.js` or `.ts` file with top-level `await` does not start on Node.js.
+- **Write files with `node:fs`**, not `Bun.write`: `node:fs` works on Node.js and on Bun.
+- **Leave retries to the SDK.** It sends an `Idempotency-Key` made from the request and resends a create that got no answer, a 429 or a 5xx under that same key, so a retry never starts or charges a second job. It waits for the job with held reads (`GET /v2/jobs/{id}?wait=30`) and tries a failed read or download again.
+
+For the job's URL instead of its bytes, call the REST API as in the example above: the URL is `job.output.outputs[0].url` once `job.status` is `completed`. [`07-sdk-generate-image.mjs`](examples/api/07-sdk-generate-image.mjs) is this script with arguments and error handling, tested on Node.js and Bun.
+
 ### Which runtimes the `vargai` package supports
 
 | Import | Node.js 20+ | Bun |
@@ -115,11 +148,11 @@ The agent writes declarative JSX, varg handles AI generation + caching + renderi
 
 ```bash
 # Install with bun (recommended)
-bun install vargai ai
+bun install vargai
 
 # Or with npm. On Node.js 20+, vargai, vargai/ai and the other non-JSX imports work;
 # the JSX API (vargai/react) needs Bun. See "Which runtimes the vargai package supports".
-npm install vargai ai
+npm install vargai
 
 # Set up project (auth, skills, cache dirs)
 bunx vargai init
@@ -305,36 +338,36 @@ import { varg } from "vargai/ai";
 
 ### Video
 
-| Model | Use case | Credits (5s) |
-|-------|----------|-------------|
-| `varg.videoModel("kling-v3")` | Best quality, latest | 150 |
-| `varg.videoModel("kling-v3-standard")` | Good quality, cheaper | 50 |
-| `varg.videoModel("kling-v2.5")` | Previous gen, reliable | 50 |
-| `varg.videoModel("wan-2.5")` | Good for characters | 50 |
-| `varg.videoModel("minimax")` | Alternative | 50 |
-| `varg.videoModel("sync-v2-pro")` | Lipsync (video + audio) | 50 |
+| Model | Use case |
+|-------|----------|
+| `varg.videoModel("kling-v3")` | Best quality, latest |
+| `varg.videoModel("kling-v3-standard")` | Good quality, cheaper |
+| `varg.videoModel("kling-v2.5")` | Previous gen, reliable |
+| `varg.videoModel("wan-2.5")` | Good for characters |
+| `varg.videoModel("minimax")` | Alternative |
+| `varg.videoModel("sync-v2-pro")` | Lipsync (video + audio) |
 
 ### Image
 
-| Model | Use case | Credits |
-|-------|----------|---------|
-| `varg.imageModel("nano-banana-3")` | Default: precise lettering, transparent PNGs, edits with `images`, up to 8K | 5 |
-| `varg.imageModel("nano-banana-pro")` | Versatile, fast | 5 |
-| `varg.imageModel("nano-banana-pro/edit")` | Image-to-image editing | 5 |
-| `varg.imageModel("flux-schnell")` | Fast generation | 5 |
-| `varg.imageModel("flux-pro")` | High quality | 25 |
-| `varg.imageModel("recraft-v3")` | Alternative | 10 |
+| Model | Use case |
+|-------|----------|
+| `varg.imageModel("nano-banana-3")` | Default: precise lettering, transparent PNGs, edits with `images`, up to 8K |
+| `varg.imageModel("nano-banana-pro")` | Versatile, fast |
+| `varg.imageModel("nano-banana-pro/edit")` | Image-to-image editing |
+| `varg.imageModel("flux-schnell")` | Fast generation |
+| `varg.imageModel("flux-pro")` | High quality |
+| `varg.imageModel("recraft-v3")` | Alternative |
 
 ### Audio
 
-| Model | Use case | Credits |
-|-------|----------|---------|
-| `varg.speechModel("eleven_v3")` | Text-to-speech | 25 |
-| `varg.speechModel("eleven_multilingual_v2")` | Multilingual TTS | 25 |
-| `varg.musicModel()` | Music generation | 25 |
-| `varg.transcriptionModel("whisper")` | Speech-to-text | 5 |
+| Model | Use case |
+|-------|----------|
+| `varg.speechModel("eleven_v3")` | Text-to-speech |
+| `varg.speechModel("eleven_multilingual_v2")` | Multilingual TTS |
+| `varg.musicModel()` | Music generation |
+| `varg.transcriptionModel("whisper")` | Speech-to-text |
 
-1 credit = $0.01. Cache hits are always free.
+Prices change with the model, the duration and the size: [varg.ai/models](https://varg.ai/models) lists them, and `POST /v2/estimate` prices one request without running it. 1 credit = $0.01. Cache hits are always free.
 
 ## CLI
 

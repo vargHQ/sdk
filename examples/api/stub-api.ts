@@ -28,6 +28,10 @@ export interface StubOptions {
   dropFirstCreate?: boolean;
   /** This many job reads answer 502 before reads work. */
   failJobReads?: number;
+  /** This many creates answer 503, starting no job, before creates work. */
+  failCreates?: number;
+  /** This many output downloads answer 503 before downloads work. */
+  failDownloads?: number;
   /** Jobs stay `running` for ever. */
   neverFinish?: boolean;
   /**
@@ -232,6 +236,8 @@ export function startStub(options: StubOptions = {}): Stub {
   const dropped = new WeakSet<Response>();
   let creates = 0;
   let failedReads = 0;
+  let failedCreates = 0;
+  let failedDownloads = 0;
 
   const status = (job: StubJob): string => {
     const elapsed = Date.now() - job.startedAt;
@@ -317,6 +323,12 @@ export function startStub(options: StubOptions = {}): Stub {
     );
 
   function create(tool: Tool, body: Json, key: string | null): Response {
+    if (failedCreates < (options.failCreates ?? 0)) {
+      failedCreates += 1;
+      return new Response("<html><h1>503 Service Unavailable</h1></html>", {
+        status: 503,
+      });
+    }
     creates += 1;
     const replay = key ? byKey.get(key) : undefined;
     if (replay) return Response.json(view(replay), { status: 200 });
@@ -526,6 +538,10 @@ export function startStub(options: StubOptions = {}): Stub {
     async fetch(req) {
       const url = new URL(req.url);
       if (options.serveOutputs && url.pathname.startsWith("/files/")) {
+        if (failedDownloads < (options.failDownloads ?? 0)) {
+          failedDownloads += 1;
+          return new Response("503", { status: 503 });
+        }
         const png = url.pathname.endsWith(".png");
         return new Response(png ? STUB_PNG : new Uint8Array(64), {
           headers: {

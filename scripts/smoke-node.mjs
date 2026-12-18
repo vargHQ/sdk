@@ -260,7 +260,11 @@ try {
       if (req.method === "POST" && req.url === "/v2/image") {
         return json(202, job);
       }
-      if (req.method === "GET" && req.url === "/v2/jobs/job_smoke") {
+      // The SDK reads a job with ?wait=, so the query is not part of the match.
+      if (
+        req.method === "GET" &&
+        req.url?.split("?")[0] === "/v2/jobs/job_smoke"
+      ) {
         polls += 1;
         // The first read finds the job running, the second finds it done.
         if (polls < 2) return json(200, job);
