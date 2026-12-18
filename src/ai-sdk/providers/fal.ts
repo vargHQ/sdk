@@ -12,6 +12,7 @@ import {
 } from "@ai-sdk/provider";
 import { fal } from "@fal-ai/client";
 import pMap from "p-map";
+import { hashHex } from "../../runtime";
 import type { CacheStorage } from "../cache";
 import { fileCache } from "../file-cache";
 import type { VideoModelV3, VideoModelV3CallOptions } from "../video-model";
@@ -504,7 +505,7 @@ async function fileToUrl(file: ImageModelV3File): Promise<string> {
       ? Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
       : data;
 
-  const hash = Bun.hash(bytes).toString(16);
+  const hash = hashHex(bytes);
   const cached = (await uploadCache.get(hash)) as string | undefined;
   if (cached) return cached;
 
@@ -526,7 +527,7 @@ export function computePendingKey(
   stableKey?: string,
 ): string {
   const keyData = stableKey ?? JSON.stringify({ endpoint, input });
-  const hash = Bun.hash(keyData).toString(16);
+  const hash = hashHex(keyData);
   return `pending_${hash}`;
 }
 
@@ -541,7 +542,7 @@ export async function computeFileHashes(
         typeof f.data === "string"
           ? Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))
           : f.data;
-      return Bun.hash(bytes).toString(16);
+      return hashHex(bytes);
     }),
   );
 }

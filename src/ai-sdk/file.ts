@@ -1,4 +1,5 @@
 import type { ImageModelV3File } from "@ai-sdk/provider";
+import { readFileBytes, writeFileData } from "../runtime";
 import type { StorageProvider } from "./storage/types";
 
 /** Type of generated content */
@@ -50,10 +51,7 @@ export class File {
   static fromPath(path: string, mediaType?: string): File {
     const resolvedMediaType = mediaType ?? inferMediaType(path);
     return new File({
-      loader: async () => {
-        const file = Bun.file(path);
-        return new Uint8Array(await file.arrayBuffer());
-      },
+      loader: () => readFileBytes(path),
       mediaType: resolvedMediaType,
     });
   }
@@ -247,7 +245,7 @@ export class File {
     const tmpDir = process.env.TMPDIR ?? "/tmp";
     const filename = `varg-${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
     const path = `${tmpDir}/${filename}`;
-    await Bun.write(path, data);
+    await writeFileData(path, data);
     return path;
   }
 

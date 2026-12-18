@@ -32,7 +32,7 @@
 
 ## Use the API from any language (Node.js, Python, curl)
 
-The varg API is plain HTTPS and JSON: `POST` a job, wait for it, read the file's URL. [`examples/api/`](examples/api/) has six runnable scripts with no dependencies. They run on Node.js 18+ (`node file.mjs`) and on Bun, and each is tested against a stand-in API on both.
+The varg API is plain HTTPS and JSON: `POST` a job, wait for it, read the file's URL. [`examples/api/`](examples/api/) has six runnable scripts with no dependencies. They run on Node.js 18+ (`node file.mjs`) and on Bun, and each is tested against a stand-in API on both. A seventh, [`07-sdk-generate-image.mjs`](examples/api/07-sdk-generate-image.mjs), does the same job through the `vargai` package on Node.js.
 
 | Task | Example | Endpoints |
 |---|---|---|
@@ -78,7 +78,17 @@ console.log(trimmed);
 
 The ffmpeg tool has four models: `trim`, `resize`, `slice` and `ffmpeg` (any command, for example music on a video). [`examples/api/README.md`](examples/api/README.md) lists their bodies, the error codes and how to retry without paying twice; [`varg.mjs`](examples/api/varg.mjs) is the same loop with retries and timeouts. The same recipes with curl are at [docs.varg.ai/api/recipes](https://docs.varg.ai/api/recipes).
 
-The `vargai` npm package itself needs [Bun](https://bun.sh): it ships TypeScript sources, so `npm install vargai` succeeds but Node.js cannot import it. The examples above do not use the package and run on plain Node.js 18+.
+### Which runtimes the `vargai` package supports
+
+| Import | Node.js 20+ | Bun |
+|---|---|---|
+| `vargai`, `vargai/ai`, `vargai/core`, `vargai/providers`, `vargai/definitions`, `vargai/file`, `vargai/editly` | yes, as ES modules (`import`), with types | yes |
+| `vargai/react`, `vargai/studio`, `vargai/jsx-runtime`, `vargai/jsx-dev-runtime` (the deprecated JSX API) | no: the import throws one line that says it needs Bun | yes |
+| the `vargai` command installed by npm (`npx vargai`) | no, it is a Bun script; use the standalone `vargai` from `curl -fsSL https://varg.ai/install \| sh` | yes |
+
+This holds for releases after `0.4.0-alpha125`. That release and the ones before it ship TypeScript sources only: `npm install vargai` succeeds and every import then fails on Node.js with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. With those, run your code with Bun or call the REST API as above.
+
+On Node.js the package is ESM: use `import`, or `require()` on Node.js 20.19+ / 22.12+. Local video editing through `vargai/editly` and the local ffmpeg helpers need `ffmpeg` and `ffprobe` on `PATH` on either runtime. Cache and idempotency keys are the same on both runtimes, so a cache folder written under Bun is still hit under Node.js. CI installs the packed package on Node.js 20, 22 and 24 and loads every entry point ([`scripts/smoke-node.mjs`](scripts/smoke-node.mjs)).
 
 **varg** is an open-source TypeScript SDK for AI video generation. One API key, one API — generate images, video, speech, music, lipsync, and captions through `varg.*` providers. Write videos as JSX components (like React), render locally or in the cloud.
 
@@ -107,8 +117,8 @@ The agent writes declarative JSX, varg handles AI generation + caching + renderi
 # Install with bun (recommended)
 bun install vargai ai
 
-# Or with npm (the install works, but the package ships TypeScript sources:
-# run your code with Bun, not Node.js; for Node.js see "Use the API from any language")
+# Or with npm. On Node.js 20+, vargai, vargai/ai and the other non-JSX imports work;
+# the JSX API (vargai/react) needs Bun. See "Which runtimes the vargai package supports".
 npm install vargai ai
 
 # Set up project (auth, skills, cache dirs)

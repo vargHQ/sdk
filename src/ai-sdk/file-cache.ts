@@ -1,3 +1,5 @@
+import { unlink } from "node:fs/promises";
+import { hashHex, isFile, readFileText, writeFileData } from "../runtime";
 import type { CacheStorage } from "./cache";
 
 interface CacheEntry {
@@ -49,16 +51,15 @@ export function fileCache(options: { dir: string }): CacheStorage {
   const { dir } = options;
 
   const ensureDir = async () => {
-    const file = Bun.file(dir);
-    if (!(await file.exists())) {
-      await Bun.write(`${dir}/.gitkeep`, "");
+    if (!(await isFile(dir))) {
+      await writeFileData(`${dir}/.gitkeep`, "");
     }
   };
 
   const keyToPath = (key: string): string => {
     const safe = key.replace(/[^a-zA-Z0-9_-]/g, "_");
     if (safe.length > 200) {
-      const hash = Bun.hash(key).toString(16);
+      const hash = hashHex(key);
       return `${dir}/${safe.slice(0, 100)}_${hash}.json`;
     }
     return `${dir}/${safe}.json`;
@@ -68,18 +69,16 @@ export function fileCache(options: { dir: string }): CacheStorage {
     async get(key: string): Promise<unknown | undefined> {
       try {
         const path = keyToPath(key);
-        const file = Bun.file(path);
-
-        if (!(await file.exists())) {
+        if (!(await isFile(path))) {
           return undefined;
         }
 
-        const content = await file.text();
+        const content = await readFileText(path);
         const entry = deserialize(content) as CacheEntry;
 
         if (entry.expires && Date.now() > entry.expires) {
           // expired, clean up
-          await Bun.write(path, "").catch(() => {});
+          await writeFileData(path, "").catch(() => {});
           return undefined;
         }
 
@@ -96,15 +95,12 @@ export function fileCache(options: { dir: string }): CacheStorage {
         value,
         expires: ttl ? Date.now() + ttl : 0,
       };
-      await Bun.write(path, serialize(entry));
+      await writeFileData(path, serialize(entry));
     },
 
     async delete(key: string): Promise<void> {
       const path = keyToPath(key);
-      const file = Bun.file(path);
-      if (await file.exists()) {
-        // Bun doesn't have a direct delete, use unlink
-        const { unlink } = await import("node:fs/promises");
+      if (await isFile(path)) {
         await unlink(path).catch(() => {});
       }
     },

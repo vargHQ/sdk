@@ -8,6 +8,7 @@ import { z } from "zod";
 import { captionStyleSchema, filePathSchema } from "../../core/schema/shared";
 import type { ActionDefinition, ZodSchema } from "../../core/schema/types";
 import { ffmpegProvider } from "../../providers/ffmpeg";
+import { readFileText } from "../../runtime";
 import { transcribe } from "./transcribe";
 
 // Input schema with Zod
@@ -172,7 +173,7 @@ async function convertSrtToAss(
   assPath: string,
   style: SubtitleStyle,
 ): Promise<void> {
-  const srtContent = await Bun.file(srtPath).text();
+  const srtContent = await readFileText(srtPath);
 
   // Parse SRT and convert to ASS
   const assHeader = `[Script Info]

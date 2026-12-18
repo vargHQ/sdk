@@ -4,11 +4,17 @@
  */
 
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Definition } from "../schema/types";
 import { registry } from "./registry";
 
-const DEFINITIONS_DIR = join(import.meta.dir, "..", "..", "definitions");
+const DEFINITIONS_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "definitions",
+);
 
 export interface LoaderOptions {
   /** Additional paths to scan for definitions */

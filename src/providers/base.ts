@@ -8,6 +8,7 @@ import type {
   Provider,
   ProviderConfig,
 } from "../core/schema/types";
+import { isFile, readFileBuffer, writeFileData } from "../runtime";
 
 /**
  * Abstract base class for providers
@@ -206,12 +207,11 @@ export async function ensureUrl(
   }
 
   // Local file - read and upload
-  const file = Bun.file(pathOrUrl);
-  if (!(await file.exists())) {
+  if (!(await isFile(pathOrUrl))) {
     throw new Error(`Local file not found: ${pathOrUrl}`);
   }
 
-  const buffer = await file.arrayBuffer();
+  const buffer = await readFileBuffer(pathOrUrl);
   return uploader(buffer);
 }
 
@@ -228,7 +228,7 @@ export async function downloadToFile(
   }
 
   const buffer = await response.arrayBuffer();
-  await Bun.write(outputPath, buffer);
+  await writeFileData(outputPath, buffer);
   return outputPath;
 }
 

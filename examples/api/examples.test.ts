@@ -7,9 +7,16 @@
  *   bun test examples/api
  *
  * Nothing here calls api.varg.ai and nothing is charged.
+ *
+ * 07 imports the `vargai` package. Here it runs under Bun, against the
+ * sources. Its Node.js run needs the built package, so it is part of
+ * scripts/smoke-node.mjs, which installs the packed tarball first.
  */
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
-import { type Stub, type StubOptions, startStub } from "./stub-api";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { STUB_PNG, type Stub, type StubOptions, startStub } from "./stub-api";
 import { api, createJob, VargError, waitForJob } from "./varg.mjs";
 
 const DIR = import.meta.dir;
@@ -354,6 +361,55 @@ for (const { name, bin } of RUNTIMES) {
     }, 20_000);
   });
 }
+
+describe("07, the vargai SDK example, on bun", () => {
+  const run = (args: string[], env?: Record<string, string>) =>
+    runExample(process.execPath, "07-sdk-generate-image.mjs", args, env);
+
+  test("generates one image through vargai/ai and saves the file", async () => {
+    serve({ serveOutputs: true, delays: { image: 50 } });
+    const dir = await mkdtemp(join(tmpdir(), "varg-example-07-"));
+    try {
+      const file = join(dir, "fox.png");
+      const { exitCode, result, stderr } = await run(["a red fox", file]);
+      expect(stderr).not.toContain("error:");
+      expect(exitCode).toBe(0);
+      expect(stub.jobs).toHaveLength(1);
+      expect(stub.jobs[0]?.body).toEqual({
+        model: "nano_banana_3",
+        prompt: "a red fox",
+        aspect_ratio: "16:9",
+      });
+      expect(result).toEqual({
+        file,
+        bytes: STUB_PNG.length,
+        media_type: "image/png",
+      });
+      expect([...(await readFile(file))]).toEqual([...STUB_PNG]);
+      expect(stub.chargedCents()).toBe(5);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
+
+  test("without VARG_API_KEY it says where to get one and calls nothing", async () => {
+    serve();
+    const { exitCode, stdout, stderr } = await run([], { VARG_API_KEY: "" });
+    expect(exitCode).toBe(1);
+    expect(stdout.trim()).toBe("");
+    expect(stderr).toContain("VARG_API_KEY is not set");
+    expect(stub.requests).toHaveLength(0);
+  }, 20_000);
+
+  test("an API refusal is one error line and exit code 1", async () => {
+    serve({ balanceCents: 1 });
+    const { exitCode, stdout, stderr } = await run(["a red fox", "x.png"]);
+    expect(exitCode).toBe(1);
+    expect(stdout.trim()).toBe("");
+    expect(stderr.trim().split("\n").at(-1)).toStartWith("error: ");
+    expect(stub.jobs).toHaveLength(0);
+  }, 20_000);
+});
 
 describe("varg.mjs", () => {
   const VIDEO = {

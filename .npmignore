@@ -46,6 +46,9 @@ biome.json
 commitlint.config.js
 .size-limit.json
 tsconfig.cli.json
+tsconfig.build.json
+scripts/build.ts
+scripts/smoke-node.mjs
 
 # Git/CI
 .github/

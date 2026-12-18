@@ -20,6 +20,7 @@
 import { z } from "zod";
 import type { ActionDefinition, ZodSchema } from "../../core/schema/types";
 import { magnificProvider } from "../../providers/magnific";
+import { isFile, readFileBytes } from "../../runtime";
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -52,12 +53,11 @@ async function readBase64(input: string): Promise<string> {
     }
     return Buffer.from(await r.arrayBuffer()).toString("base64");
   }
-  // local file — Bun.file gives us an arrayBuffer
-  const file = Bun.file(input);
-  if (!(await file.exists())) {
+  // local file
+  if (!(await isFile(input))) {
     throw new Error(`file not found: ${input}`);
   }
-  return Buffer.from(await file.arrayBuffer()).toString("base64");
+  return Buffer.from(await readFileBytes(input)).toString("base64");
 }
 
 // ---------------------------------------------------------------------------

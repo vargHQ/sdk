@@ -48,3 +48,32 @@ jobs:
       # Widen this list as those are fixed.
       - name: Test (hermetic suites)
         run: bun run test:ci
+
+  # The published package has to load on plain Node.js, not only on Bun.
+  # scripts/smoke-node.mjs packs it (`npm pack` runs the build), installs the
+  # tarball with npm into an empty folder and, with the Node.js of the matrix,
+  # imports every Node entry point as ESM, runs the SDK example against a
+  # stand-in API and type-checks a consumer file. One step at a time, no
+  # parallel workers; no API key and no paid generation.
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Pack, install and load on Node.js ${{ matrix.node }}
+        run: node scripts/smoke-node.mjs

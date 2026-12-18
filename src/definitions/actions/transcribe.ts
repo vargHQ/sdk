@@ -16,6 +16,7 @@ import {
   fireworksProvider,
 } from "../../providers/fireworks";
 import { GROQ_MODELS, groqProvider } from "../../providers/groq";
+import { readFileBuffer } from "../../runtime";
 
 // Input schema with Zod
 const transcribeInputSchema = z.object({
@@ -92,8 +93,7 @@ async function transcribeWithGroq(
       const audioResponse = await fetch(audioUrl);
       audioBuffer = await audioResponse.arrayBuffer();
     } else {
-      const file = Bun.file(audioUrl);
-      audioBuffer = await file.arrayBuffer();
+      audioBuffer = await readFileBuffer(audioUrl);
       fileName = audioUrl.split("/").pop() || "audio.mp3";
     }
 

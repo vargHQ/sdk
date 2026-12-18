@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": [
+    "src/index.ts",
+    "src/ai-sdk/index.ts",
+    "src/core/index.ts",
+    "src/providers/index.ts",
+    "src/definitions/index.ts",
+    "src/ai-sdk/file.ts",
+    "src/ai-sdk/providers/editly/index.ts"
+  ],
+  "exclude": ["node_modules"]
+}

@@ -9,6 +9,7 @@ import {
   type SpeechModelV3,
   type SpeechModelV3CallOptions,
 } from "@ai-sdk/provider";
+import { hashHex } from "../../runtime";
 import type { MusicModelV3, MusicModelV3CallOptions } from "../music-model";
 import type { VideoModelV3, VideoModelV3CallOptions } from "../video-model";
 
@@ -170,7 +171,7 @@ export function computeIdempotencyKey(
   params: Record<string, unknown>,
 ): string {
   const canonical = JSON.stringify(canonicalize(params));
-  return `varg-sdk-${capability}-${Bun.hash(canonical).toString(16)}`;
+  return `varg-sdk-${capability}-${hashHex(canonical)}`;
 }
 
 async function submitJob(

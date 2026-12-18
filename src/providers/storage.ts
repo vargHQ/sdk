@@ -10,6 +10,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { limitedRetryUpload } from "../ai-sdk/storage/retry";
 import type { JobStatusUpdate, ProviderConfig } from "../core/schema/types";
+import { readFileBytes, writeFileData } from "../runtime";
 import { BaseProvider } from "./base";
 
 export interface StorageConfig extends ProviderConfig {
@@ -71,15 +72,14 @@ export class StorageProvider extends BaseProvider {
   async uploadLocalFile(filePath: string, objectKey: string): Promise<string> {
     console.log(`[storage] uploading ${filePath} to ${objectKey}`);
 
-    const file = Bun.file(filePath);
-    const buffer = await file.arrayBuffer();
+    const bytes = await readFileBytes(filePath);
 
     await limitedRetryUpload(() =>
       this.client.send(
         new PutObjectCommand({
           Bucket: this.bucket,
           Key: objectKey,
-          Body: new Uint8Array(buffer),
+          Body: bytes,
         }),
       ),
     );
@@ -187,7 +187,7 @@ export class StorageProvider extends BaseProvider {
     }
     const buffer = Buffer.concat(chunks);
 
-    await Bun.write(outputPath, buffer);
+    await writeFileData(outputPath, buffer);
     console.log(`[storage] saved to ${outputPath}`);
 
     return outputPath;
