@@ -1,13 +1,18 @@
 {
   "name": "vargai",
-  "module": "src/index.ts",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "type": "module",
   "bin": {
     "vargai": "./src/cli/index.ts"
   },
   "scripts": {
+    "build": "bun scripts/build.ts",
+    "test:node": "node scripts/smoke-node.mjs",
+    "prepack": "bun scripts/build.ts",
     "check": "biome check . && tsc --noEmit",
-    "test:ci": "bun test src/react/tests src/react/renderers/ass.test.ts src/react/renderers/cache.test.ts src/react/renderers/emoji.test.ts src/react/renderers/fonts.test.ts src/react/renderers/merge-ass.test.ts src/react/renderers/text-measure.test.ts src/react/renderers/utils.test.ts src/react/layouts src/react/async-elements.test.ts src/react/resolve-context.test.ts src/ai-sdk/cache.test.ts src/ai-sdk/providers/varg-idempotency.test.ts src/speech src/tests/unit.test.ts src/cli/commands/mcp.test.ts src/studio/server.test.ts examples/api",
+    "test:ci": "bun test src/react/tests src/react/renderers/ass.test.ts src/react/renderers/cache.test.ts src/react/renderers/emoji.test.ts src/react/renderers/fonts.test.ts src/react/renderers/merge-ass.test.ts src/react/renderers/text-measure.test.ts src/react/renderers/utils.test.ts src/react/layouts src/react/async-elements.test.ts src/react/resolve-context.test.ts src/ai-sdk/cache.test.ts src/ai-sdk/providers/varg-idempotency.test.ts src/runtime.test.ts src/speech src/tests/unit.test.ts src/cli/commands/mcp.test.ts src/studio/server.test.ts examples/api",
     "lint": "biome check .",
     "format": "biome format --write .",
     "type-check": "tsc --noEmit",
@@ -109,16 +114,68 @@
   "sideEffects": false,
   "version": "0.4.0-alpha125",
   "exports": {
-    ".": "./src/index.ts",
-    "./ai": "./src/ai-sdk/index.ts",
-    "./core": "./src/core/index.ts",
-    "./providers": "./src/providers/index.ts",
-    "./definitions": "./src/definitions/index.ts",
-    "./react": "./src/react/index.ts",
-    "./studio": "./src/studio/index.ts",
-    "./jsx-runtime": "./src/react/runtime/jsx-runtime.ts",
-    "./jsx-dev-runtime": "./src/react/runtime/jsx-dev-runtime.ts",
-    "./editly": "./src/ai-sdk/providers/editly/index.ts",
-    "./file": "./src/ai-sdk/file.ts"
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./ai": {
+      "bun": "./src/ai-sdk/index.ts",
+      "types": "./dist/ai-sdk/index.d.ts",
+      "import": "./dist/ai-sdk/index.js",
+      "default": "./dist/ai-sdk/index.js"
+    },
+    "./core": {
+      "bun": "./src/core/index.ts",
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./providers": {
+      "bun": "./src/providers/index.ts",
+      "types": "./dist/providers/index.d.ts",
+      "import": "./dist/providers/index.js",
+      "default": "./dist/providers/index.js"
+    },
+    "./definitions": {
+      "bun": "./src/definitions/index.ts",
+      "types": "./dist/definitions/index.d.ts",
+      "import": "./dist/definitions/index.js",
+      "default": "./dist/definitions/index.js"
+    },
+    "./file": {
+      "bun": "./src/ai-sdk/file.ts",
+      "types": "./dist/ai-sdk/file.d.ts",
+      "import": "./dist/ai-sdk/file.js",
+      "default": "./dist/ai-sdk/file.js"
+    },
+    "./editly": {
+      "bun": "./src/ai-sdk/providers/editly/index.ts",
+      "types": "./dist/ai-sdk/providers/editly/index.d.ts",
+      "import": "./dist/ai-sdk/providers/editly/index.js",
+      "default": "./dist/ai-sdk/providers/editly/index.js"
+    },
+    "./react": {
+      "bun": "./src/react/index.ts",
+      "types": "./src/react/index.ts",
+      "default": "./dist/bun-only/react.js"
+    },
+    "./studio": {
+      "bun": "./src/studio/index.ts",
+      "types": "./src/studio/index.ts",
+      "default": "./dist/bun-only/studio.js"
+    },
+    "./jsx-runtime": {
+      "bun": "./src/react/runtime/jsx-runtime.ts",
+      "types": "./src/react/runtime/jsx-runtime.ts",
+      "default": "./dist/bun-only/jsx-runtime.js"
+    },
+    "./jsx-dev-runtime": {
+      "bun": "./src/react/runtime/jsx-dev-runtime.ts",
+      "types": "./src/react/runtime/jsx-dev-runtime.ts",
+      "default": "./dist/bun-only/jsx-dev-runtime.js"
+    },
+    "./package.json": "./package.json"
   }
 }

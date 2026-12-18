@@ -1,6 +1,7 @@
 import { unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { type CommandResult, readFileBytes, runCommand } from "../../runtime";
 
 export interface PlaceholderOptions {
   type: "image" | "video" | "audio";
@@ -81,48 +82,76 @@ export async function generatePlaceholder(
     `placeholder_${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`,
   );
 
-  const { $ } = await import("bun");
-
   try {
-    let ffmpegResult: Awaited<ReturnType<typeof $>>;
+    let ffmpegResult: CommandResult;
 
     if (type === "audio") {
-      ffmpegResult =
-        await $`ffmpeg -y -f lavfi -i anullsrc=r=44100:cl=stereo -t ${duration} -c:a libmp3lame ${outputPath}`
-          .quiet()
-          .nothrow();
+      ffmpegResult = await runCommand("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "anullsrc=r=44100:cl=stereo",
+        "-t",
+        String(duration),
+        "-c:a",
+        "libmp3lame",
+        outputPath,
+      ]);
     } else if (type === "image") {
       const colorInput = `color=c=0x${hexColor}:s=${width}x${height}:d=1`;
       const labelY = `(h/2)-${labelFontSize}`;
       const promptY = `(h/2)+${Math.floor(labelFontSize * 0.5)}`;
       const drawLabel = `drawtext=text='${typeLabel}':fontcolor=white:fontsize=${labelFontSize}:x=(w-text_w)/2:y=${labelY}`;
       const drawPrompt = `drawtext=text='${promptText}':fontcolor=white@0.7:fontsize=${promptFontSize}:x=(w-text_w)/2:y=${promptY}`;
-      ffmpegResult =
-        await $`ffmpeg -y -f lavfi -i ${colorInput} -vf ${drawLabel},${drawPrompt} -frames:v 1 -update 1 ${outputPath}`
-          .quiet()
-          .nothrow();
+      ffmpegResult = await runCommand("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        colorInput,
+        "-vf",
+        `${drawLabel},${drawPrompt}`,
+        "-frames:v",
+        "1",
+        "-update",
+        "1",
+        outputPath,
+      ]);
     } else {
       const colorInput = `color=c=0x${hexColor}:s=${width}x${height}:d=${duration}:r=30`;
       const labelY = `(h/2)-${labelFontSize}`;
       const promptY = `(h/2)+${Math.floor(labelFontSize * 0.5)}`;
       const drawLabel = `drawtext=text='${typeLabel}':fontcolor=white:fontsize=${labelFontSize}:x=(w-text_w)/2:y=${labelY}`;
       const drawPrompt = `drawtext=text='${promptText}':fontcolor=white@0.7:fontsize=${promptFontSize}:x=(w-text_w)/2:y=${promptY}`;
-      ffmpegResult =
-        await $`ffmpeg -y -f lavfi -i ${colorInput} -vf ${drawLabel},${drawPrompt} -c:v libx264 -preset ultrafast -pix_fmt yuv420p ${outputPath}`
-          .quiet()
-          .nothrow();
+      ffmpegResult = await runCommand("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        colorInput,
+        "-vf",
+        `${drawLabel},${drawPrompt}`,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        outputPath,
+      ]);
     }
 
     if (ffmpegResult.exitCode !== 0) {
-      const stderr = ffmpegResult.stderr.toString().trim();
+      const stderr = ffmpegResult.stderr.trim();
       throw new Error(
         `ffmpeg placeholder failed (exit ${ffmpegResult.exitCode}): ${stderr || "unknown error"}`,
       );
     }
 
-    const data = await Bun.file(outputPath).bytes();
+    const data = await readFileBytes(outputPath);
     await unlink(outputPath).catch(() => {});
-    return { data: new Uint8Array(data), placeholder: true };
+    return { data, placeholder: true };
   } catch (e) {
     await unlink(outputPath).catch(() => {});
     throw e;

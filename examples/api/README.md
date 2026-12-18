@@ -1,4 +1,4 @@
-# varg API examples: plain Node.js, no SDK
+# varg API examples: plain Node.js
 
 Six small scripts that call the varg REST API (`https://api.varg.ai/v2`) with nothing but `fetch`. They run unchanged on Node.js 18+ and on Bun, need no `npm install`, and are tested on both ([`examples.test.ts`](examples.test.ts)).
 
@@ -19,7 +19,15 @@ Every script prints progress on stderr and one line of JSON on stdout, for examp
 | Estimate costs before generating | [`05-estimate-cost.mjs`](05-estimate-cost.mjs) | `POST /estimate`, `GET /billing/balance` | free, 1-2 s |
 | Recover from a failed job | [`06-recover-from-failure.mjs`](06-recover-from-failure.mjs) | `POST /video`, `POST /jobs/{id}/retry` | about $0.10, 30-40 s |
 
-All of them wait with `GET /jobs/{id}?wait=30` through [`varg.mjs`](varg.mjs), a helper of about 180 lines to copy next to your own script: `run(path, body)` creates a job, waits for it and returns it completed; `createJob`, `waitForJob`, `api`, `outputUrl`, `costUsd` and `VargError` are the pieces.
+A seventh script uses the `vargai` npm package instead of `fetch`:
+
+| Task | File | Needs | Cost and time |
+|---|---|---|---|
+| Generate an image with the SDK and save it | [`07-sdk-generate-image.mjs`](07-sdk-generate-image.mjs) | `npm install vargai ai`, Node.js 20+ or Bun, a `vargai` release after `0.4.0-alpha125` | about $0.05, 15-25 s |
+
+It prints `{"file":"image.png","bytes":…,"media_type":"image/png"}`. On Node.js, `vargai`, `vargai/ai`, `vargai/core`, `vargai/providers`, `vargai/definitions`, `vargai/file` and `vargai/editly` load as ES modules; `vargai/react`, `vargai/studio` and the JSX runtimes need Bun and say so when imported.
+
+The six REST scripts wait with `GET /jobs/{id}?wait=30` through [`varg.mjs`](varg.mjs), a helper of about 180 lines to copy next to your own script: `run(path, body)` creates a job, waits for it and returns it completed; `createJob`, `waitForJob`, `api`, `outputUrl`, `costUsd` and `VargError` are the pieces.
 
 The examples use the cheapest video model with sound, `grok_imagine_1_5_lite` at 480p. Swap in `seedance_2_5` for the high-quality default: it takes 3 to 6 minutes for 5 seconds and the same code waits for it. Prices are typical; `05-estimate-cost.mjs` gives the exact price of any request for free. An identical request made twice returns the first result from the cache and costs nothing.
 
@@ -82,3 +90,9 @@ bun test examples/api
 ```
 
 The tests start an offline stand-in for the API on `127.0.0.1` ([`stub-api.ts`](stub-api.ts)) and run every example against it under Bun and Node.js. They call nothing outside your machine and cost nothing.
+
+`07` runs there under Bun. Its Node.js run needs the built package, so it is part of the smoke test, which packs `vargai`, installs the tarball into an empty folder and runs the example against a stand-in API:
+
+```bash
+node scripts/smoke-node.mjs
+```

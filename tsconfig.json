@@ -12,6 +12,9 @@
     // Bundler mode
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
+    // "vargai/ai" imported inside this repo resolves to src/, like Bun does,
+    // not to dist/, which only exists after `bun run build`.
+    "customConditions": ["bun"],
     "verbatimModuleSyntax": true,
     "noEmit": true,
 

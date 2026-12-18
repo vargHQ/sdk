@@ -3,8 +3,10 @@
  * Supports TikTok scraping, web scraping, and other Apify actors
  */
 
+import { mkdir } from "node:fs/promises";
 import { ApifyClient } from "apify-client";
 import type { JobStatusUpdate, ProviderConfig } from "../core/schema/types";
+import { runCommand } from "../runtime";
 import { BaseProvider } from "./base";
 
 export interface ApifyProviderConfig extends ProviderConfig {
@@ -207,14 +209,23 @@ export class ApifyProvider extends BaseProvider {
     console.log(`[apify] downloading ${urls.length} videos`);
 
     // Create download dir if needed
-    await Bun.$`mkdir -p ${outputDir}`;
+    await mkdir(outputDir, { recursive: true });
 
     const downloaded: string[] = [];
 
     for (const url of urls) {
       console.log(`[apify] downloading: ${url}`);
       try {
-        await Bun.$`yt-dlp -o "${outputDir}/%(id)s.%(ext)s" ${url}`;
+        const result = await runCommand(
+          "yt-dlp",
+          ["-o", `${outputDir}/%(id)s.%(ext)s`, url],
+          { inherit: true },
+        );
+        if (result.exitCode !== 0) {
+          throw new Error(
+            `yt-dlp failed (exit ${result.exitCode})${result.stderr ? `: ${result.stderr}` : ""}`,
+          );
+        }
         downloaded.push(url);
         console.log(`[apify] downloaded successfully`);
       } catch (err) {

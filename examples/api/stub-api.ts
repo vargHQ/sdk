@@ -30,6 +30,11 @@ export interface StubOptions {
   failJobReads?: number;
   /** Jobs stay `running` for ever. */
   neverFinish?: boolean;
+  /**
+   * Output URLs point at this stub (`GET /files/<name>`, no auth) and answer
+   * with a small real file, for clients that download the result.
+   */
+  serveOutputs?: boolean;
 }
 
 type Tool = "image" | "video" | "music" | "ffmpeg";
@@ -94,6 +99,13 @@ const REASONS: Record<string, string> = {
   timeout: "the provider timed out",
 };
 const OUTPUT_HOST = "https://files.varg.test";
+/** A 1x1 PNG: what `serveOutputs` answers for an image. */
+export const STUB_PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
 
 class Refusal extends Error {
   constructor(
@@ -361,7 +373,9 @@ export function startStub(options: StubOptions = {}): Stub {
       attempt: 0,
       startedAt: Date.now(),
       durationMs: options.delays?.[tool] ?? DEFAULT_DELAYS[tool],
-      outputUrl: `${OUTPUT_HOST}/${id}.${extension}`,
+      outputUrl: options.serveOutputs
+        ? `http://127.0.0.1:${server.port}/files/${id}.${extension}`
+        : `${OUTPUT_HOST}/${id}.${extension}`,
       mediaSeconds:
         tool === "video" || tool === "music"
           ? ((body.duration as number) ?? null)
@@ -511,6 +525,14 @@ export function startStub(options: StubOptions = {}): Stub {
     idleTimeout: 30,
     async fetch(req) {
       const url = new URL(req.url);
+      if (options.serveOutputs && url.pathname.startsWith("/files/")) {
+        const png = url.pathname.endsWith(".png");
+        return new Response(png ? STUB_PNG : new Uint8Array(64), {
+          headers: {
+            "content-type": png ? "image/png" : "application/octet-stream",
+          },
+        });
+      }
       const entry: StubRequest = {
         method: req.method,
         path: url.pathname,

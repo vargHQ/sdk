@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { $ } from "bun";
+import { runCommand } from "../../../../runtime";
 import { File } from "../../../file";
 import type {
   FFmpegBackend,
@@ -15,8 +15,23 @@ export class LocalBackend implements FFmpegBackend {
   readonly name = "local";
 
   async ffprobe(input: string): Promise<VideoInfo> {
-    const result =
-      await $`ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_type -show_entries format=duration -of json ${input}`.json();
+    const probe = await runCommand("ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream=width,height,r_frame_rate,codec_type",
+      "-show_entries",
+      "format=duration",
+      "-of",
+      "json",
+      input,
+    ]);
+    if (probe.exitCode !== 0) {
+      throw new Error(
+        `ffprobe failed (exit ${probe.exitCode}): ${probe.stderr.trim() || "unknown error"}`,
+      );
+    }
+    const result = JSON.parse(probe.stdout);
 
     const videoStream = result.streams?.find(
       (s: { codec_type: string }) => s.codec_type === "video",
@@ -99,10 +114,10 @@ export class LocalBackend implements FFmpegBackend {
       console.log("ffmpeg", ffmpegArgs.join(" "));
     }
 
-    const result = await $`ffmpeg ${ffmpegArgs}`.quiet().nothrow();
+    const result = await runCommand("ffmpeg", ffmpegArgs);
 
     if (result.exitCode !== 0) {
-      const stderr = result.stderr.toString().trim();
+      const stderr = result.stderr.trim();
       throw new Error(
         `ffmpeg failed (exit ${result.exitCode}): ${stderr || "unknown error"}`,
       );
