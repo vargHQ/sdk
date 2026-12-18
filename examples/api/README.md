@@ -23,7 +23,7 @@ A seventh script uses the `vargai` npm package instead of `fetch`:
 
 | Task | File | Needs | Cost and time |
 |---|---|---|---|
-| Generate an image with the SDK and save it | [`07-sdk-generate-image.mjs`](07-sdk-generate-image.mjs) | `npm install vargai ai`, Node.js 20+ or Bun, a `vargai` release after `0.4.0-alpha125` | about $0.05, 15-25 s |
+| Generate an image with the SDK and save it | [`07-sdk-generate-image.mjs`](07-sdk-generate-image.mjs) | `npm install vargai`, Node.js 20+ or Bun, a `vargai` release after `0.4.0-alpha125` | about $0.05, 15-25 s |
 
 It prints `{"file":"image.png","bytes":…,"media_type":"image/png"}`. On Node.js, `vargai`, `vargai/ai`, `vargai/core`, `vargai/providers`, `vargai/definitions`, `vargai/file` and `vargai/editly` load as ES modules; `vargai/react`, `vargai/studio` and the JSX runtimes need Bun and say so when imported.
 
