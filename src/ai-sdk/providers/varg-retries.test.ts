@@ -134,4 +134,11 @@ describe("varg provider, downloading the result", () => {
     expect([...result.uint8Array]).toEqual([...STUB_PNG]);
     expect(stub.jobs).toHaveLength(1);
   }, 20_000);
+
+  test("a download that breaks off mid-body is tried again", async () => {
+    const { image: result } = await image({ breakDownloads: 1 });
+
+    expect([...result.uint8Array]).toEqual([...STUB_PNG]);
+    expect(stub.jobs).toHaveLength(1);
+  }, 20_000);
 });

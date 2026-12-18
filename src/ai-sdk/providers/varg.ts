@@ -410,7 +410,10 @@ async function downloadOutput(
           };
         }
       } catch (err) {
+        // No answer, or an answer whose body broke off part-way: both are
+        // worth another try, whatever status the headers carried.
         failure = describeError(err);
+        res = undefined;
       }
       const transient = !res || isTransientStatus(res.status);
       if (!transient || attempt >= MAX_TRANSIENT_RETRIES) {

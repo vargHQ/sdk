@@ -32,6 +32,8 @@ export interface StubOptions {
   failCreates?: number;
   /** This many output downloads answer 503 before downloads work. */
   failDownloads?: number;
+  /** This many output downloads answer 200 and break off mid-body first. */
+  breakDownloads?: number;
   /** Jobs stay `running` for ever. */
   neverFinish?: boolean;
   /**
@@ -238,6 +240,7 @@ export function startStub(options: StubOptions = {}): Stub {
   let failedReads = 0;
   let failedCreates = 0;
   let failedDownloads = 0;
+  let brokenDownloads = 0;
 
   const status = (job: StubJob): string => {
     const elapsed = Date.now() - job.startedAt;
@@ -541,6 +544,19 @@ export function startStub(options: StubOptions = {}): Stub {
         if (failedDownloads < (options.failDownloads ?? 0)) {
           failedDownloads += 1;
           return new Response("503", { status: 503 });
+        }
+        if (brokenDownloads < (options.breakDownloads ?? 0)) {
+          brokenDownloads += 1;
+          // Headers say 200, then the body errors before it is complete.
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new Uint8Array(8));
+                controller.error(new Error("connection lost"));
+              },
+            }),
+            { headers: { "content-type": "image/png" } },
+          );
         }
         const png = url.pathname.endsWith(".png");
         return new Response(png ? STUB_PNG : new Uint8Array(64), {
