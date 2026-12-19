@@ -345,3 +345,51 @@ test("an executor keeps polling the same receipt after an interrupted GET", asyn
     globalThis.fetch = original;
   }
 });
+
+test("a new reservation preserves old results and caches expired poll errors", async () => {
+  const original = globalThis.fetch;
+  const now = Date.now;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const quote = {
+    sandbox: true,
+    type: "image",
+    model: "fixture/image",
+    cost_usd: 0.05,
+  };
+  const submit = () =>
+    provider.submit(quote.model, { type: "image", prompt: "lake" });
+  let posts = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/quotes")) return Response.json(quote);
+    if (!String(url).endsWith("/generations")) throw new Error("offline");
+    return Response.json({
+      ...quote,
+      id: "gen_" + crypto.randomUUID(),
+      status: posts++ === 0 ? "completed" : "pending",
+      output: "/media/art.png",
+    });
+  };
+  try {
+    const done = await submit();
+    const lost = await submit();
+    const interrupted = await submit();
+    for (const id of [lost, interrupted])
+      assert.equal((await provider.getStatus(id)).status, "processing");
+    Date.now = () => now() + 96 * 60_000;
+    await submit();
+    assert.equal((await provider.getStatus(done)).status, "completed");
+    assert.ok(await provider.getResult(done));
+    const failure = await provider.getStatus(lost);
+    assert.equal(failure.status, "failed");
+    assert.equal(await provider.getStatus(lost), failure);
+    await assert.rejects(provider.getResult(lost), new RegExp(lost));
+    await assert.rejects(
+      provider.getResult(interrupted),
+      new RegExp(interrupted),
+    );
+    assert.equal(posts, 4);
+  } finally {
+    globalThis.fetch = original;
+    Date.now = now;
+  }
+});

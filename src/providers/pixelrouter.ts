@@ -253,10 +253,16 @@ export class PixelRouterProvider extends BaseProvider {
     const now = Date.now();
     while (this.uncertainUntil.length && this.uncertainUntil[0]! <= now)
       this.uncertainUntil.shift();
+    // An expired reservation no longer consumes capacity, but its receipt
+    // may have completed. Keep the last 256 idle tickets for late collection.
+    let reserved = this.submitting + this.uncertainUntil.length;
+    const expired: string[] = [];
     for (const [id, entry] of this.jobs) {
-      if (!entry.poll && entry.expires <= now) this.jobs.delete(id);
+      if (entry.poll || entry.expires > now) reserved++;
+      else expired.push(id);
     }
-    if (this.jobs.size + this.submitting + this.uncertainUntil.length >= 256)
+    for (const id of expired.slice(0, -256)) this.jobs.delete(id);
+    if (reserved >= 256)
       throw new Error(
         "Collect a Pixel Router result or wait for unresolved jobs to expire",
       );
@@ -298,6 +304,10 @@ export class PixelRouterProvider extends BaseProvider {
         : result === "failed"
           ? { status: "failed", error: "Pixel Router generation failed" }
           : { status: "completed", output: result };
+    return this.remember(jobId, status);
+  }
+
+  private remember(jobId: string, status: JobStatusUpdate): JobStatusUpdate {
     this.jobs.delete(jobId);
     if (this.terminal.size >= 256) {
       const oldest = this.terminal.keys().next().value;
@@ -319,8 +329,7 @@ export class PixelRouterProvider extends BaseProvider {
         // JobRunner stops polling on exceptions. Only the receipt GET can be retried.
         const error = "Check Pixel Router job " + jobId + " before retrying.";
         if (Date.now() >= entry.expires) {
-          this.jobs.delete(jobId);
-          return { status: "failed", error };
+          return this.remember(jobId, { status: "failed", error });
         }
         return { status: "processing", error };
       })
