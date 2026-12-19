@@ -346,7 +346,7 @@ test("an executor keeps polling the same receipt after an interrupted GET", asyn
   }
 });
 
-test("a new reservation preserves old results and caches expired poll errors", async () => {
+test("a reservation expiring cannot turn a receipt outage into a terminal failure", async () => {
   const original = globalThis.fetch;
   const now = Date.now;
   const provider = new PixelRouterProvider({ apiKey: key });
@@ -359,9 +359,18 @@ test("a new reservation preserves old results and caches expired poll errors", a
   const submit = () =>
     provider.submit(quote.model, { type: "image", prompt: "lake" });
   let posts = 0;
+  let offline = true;
   globalThis.fetch = async (url) => {
     if (String(url).endsWith("/quotes")) return Response.json(quote);
-    if (!String(url).endsWith("/generations")) throw new Error("offline");
+    if (!String(url).endsWith("/generations")) {
+      if (offline) throw new Error("offline");
+      return Response.json({
+        ...quote,
+        id: String(url).split("/").pop(),
+        status: "completed",
+        output: "/media/art.png",
+      });
+    }
     return Response.json({
       ...quote,
       id: "gen_" + crypto.randomUUID(),
@@ -379,14 +388,16 @@ test("a new reservation preserves old results and caches expired poll errors", a
     await submit();
     assert.equal((await provider.getStatus(done)).status, "completed");
     assert.ok(await provider.getResult(done));
-    const failure = await provider.getStatus(lost);
-    assert.equal(failure.status, "failed");
-    assert.equal(await provider.getStatus(lost), failure);
+    assert.equal((await provider.getStatus(lost)).status, "processing");
     await assert.rejects(provider.getResult(lost), new RegExp(lost));
     await assert.rejects(
       provider.getResult(interrupted),
       new RegExp(interrupted),
     );
+    offline = false;
+    assert.equal((await provider.getStatus(lost)).status, "completed");
+    assert.ok(await provider.getResult(lost));
+    assert.ok(await provider.getResult(interrupted));
     assert.equal(posts, 4);
   } finally {
     globalThis.fetch = original;

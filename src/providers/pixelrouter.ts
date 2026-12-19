@@ -304,10 +304,6 @@ export class PixelRouterProvider extends BaseProvider {
         : result === "failed"
           ? { status: "failed", error: "Pixel Router generation failed" }
           : { status: "completed", output: result };
-    return this.remember(jobId, status);
-  }
-
-  private remember(jobId: string, status: JobStatusUpdate): JobStatusUpdate {
     this.jobs.delete(jobId);
     if (this.terminal.size >= 256) {
       const oldest = this.terminal.keys().next().value;
@@ -328,9 +324,7 @@ export class PixelRouterProvider extends BaseProvider {
       .catch((): JobStatusUpdate => {
         // JobRunner stops polling on exceptions. Only the receipt GET can be retried.
         const error = "Check Pixel Router job " + jobId + " before retrying.";
-        if (Date.now() >= entry.expires) {
-          return this.remember(jobId, { status: "failed", error });
-        }
+        // Reservation expiry releases capacity. It says nothing about delivery.
         return { status: "processing", error };
       })
       .finally(() => {
