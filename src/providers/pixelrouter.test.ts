@@ -77,3 +77,83 @@ test("Pixel Router verifies the receipt and never repeats an uncertain POST", as
     else process.env.PIXELROUTER_MAX_USD = oldMax;
   }
 });
+
+test("queue shares polls, preserves failure and keeps outstanding tickets", async () => {
+  const original = globalThis.fetch;
+  let submissions = 0;
+  let polls = 0;
+  const input = { type: "image", prompt: "lake" };
+  const meta = {
+    sandbox: true,
+    type: "image",
+    model: "fixture/image",
+    cost_usd: 0.05,
+  };
+  globalThis.fetch = async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/quotes")) return Response.json(meta);
+    if (path.endsWith("/generations")) {
+      submissions++;
+      return Response.json({
+        sandbox: true,
+        id: "gen_" + crypto.randomUUID(),
+        status: "pending",
+      });
+    }
+    polls++;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return Response.json({
+      sandbox: true,
+      id: path.split("/").pop(),
+      status: "failed",
+    });
+  };
+  try {
+    const provider = new PixelRouterProvider({ apiKey: key });
+    const first = await provider.submit(meta.model, input);
+    assert.equal((await provider.getStatus(first)).status, "processing");
+    for (let i = 1; i < 256; i++) await provider.submit(meta.model, input);
+    await assert.rejects(provider.submit(meta.model, input), /Collect/);
+    assert.equal(submissions, 256);
+    const results = await Promise.all([
+      provider.getStatus(first),
+      provider.getStatus(first),
+    ]);
+    assert.deepEqual(
+      results.map((r) => r.status),
+      ["failed", "failed"],
+    );
+    assert.equal(polls, 1);
+    await assert.rejects(provider.getResult(first), /failed/);
+    await provider.submit(meta.model, input);
+    assert.equal(submissions, 257);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("direct calls respect timeouts and distinguish terminal failure", async () => {
+  const original = globalThis.fetch;
+  let status = "failed";
+  globalThis.fetch = async (url) =>
+    Response.json(
+      String(url).endsWith("/quotes")
+        ? {
+            sandbox: true,
+            type: "video",
+            model: "fixture/video",
+            cost_usd: 0.05,
+          }
+        : { sandbox: true, status, id: "gen_" + crypto.randomUUID() },
+    );
+  try {
+    const provider = new PixelRouterProvider({ apiKey: key, timeout: 100 });
+    await assert.rejects(provider.textToVideo("lake"), /job .* failed/);
+    status = "pending";
+    const start = Date.now();
+    await assert.rejects(provider.textToVideo("lake"), /before retrying/);
+    assert.ok(Date.now() - start < 1000);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
