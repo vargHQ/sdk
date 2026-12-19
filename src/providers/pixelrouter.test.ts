@@ -157,3 +157,40 @@ test("direct calls respect timeouts and distinguish terminal failure", async () 
     globalThis.fetch = original;
   }
 });
+
+test("invalid terminal outputs can be collected, while transport errors keep the ticket", async () => {
+  const original = globalThis.fetch;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const id = "gen_" + crypto.randomUUID();
+  const quote = {
+    sandbox: true,
+    model: "fixture/image",
+    type: "image",
+    cost_usd: 0.05,
+  };
+  let polls = 0;
+  globalThis.fetch = async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/quotes")) return Response.json(quote);
+    if (path.endsWith("/generations"))
+      return Response.json({ id, sandbox: true, status: "pending" });
+    if (++polls === 1) throw new Error("interrupted");
+    return Response.json({
+      ...quote,
+      id,
+      status: "completed",
+      output: "https://example.com/untrusted.png",
+    });
+  };
+  try {
+    await provider.submit(quote.model, { prompt: "lake", type: "image" });
+    assert.equal((await provider.getStatus(id)).status, "processing");
+    await assert.rejects(provider.getResult(id), /before retrying/);
+    assert.equal((await provider.getStatus(id)).status, "failed");
+    await assert.rejects(provider.getResult(id), /Rejected output/);
+    await assert.rejects(provider.getStatus(id), /Unknown Pixel Router job/);
+    assert.equal(polls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

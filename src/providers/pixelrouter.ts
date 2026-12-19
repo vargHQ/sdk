@@ -126,11 +126,19 @@ function pixelRouter(
     if (job.id !== ticket.id) throw new Error("Receipt changed");
     if (job.status === "pending" || job.status === "unknown") return null;
     if (job.status === "failed") return "failed" as const;
-    if (
-      job.status !== "completed" ||
-      typeof job.output !== "string" ||
-      !job.output
-    )
+    if (job.status !== "completed")
+      throw new Error("Unexpected receipt status");
+    // A confirmed terminal receipt cannot improve on another poll. Keep
+    // network errors and mismatched IDs retryable until the job is known.
+    try {
+      return completed(ticket, job);
+    } catch {
+      return "invalid" as const;
+    }
+  }
+
+  function completed(ticket: Ticket, job: Row) {
+    if (typeof job.output !== "string" || !job.output)
       throw new Error("Generation failed");
     verify(job, ticket.type, ticket.model, ticket.limit);
     const url = new URL(
@@ -162,6 +170,12 @@ function pixelRouter(
       while (!signal?.aborted) {
         signal?.throwIfAborted();
         const result = await check(ticket);
+        if (result === "invalid")
+          throw new TerminalFailure(
+            "Rejected output for Pixel Router job " +
+              ticket.id +
+              ". Check activity before retrying.",
+          );
         if (result === "failed")
           throw new TerminalFailure(
             "Pixel Router job " + ticket.id + " failed",
@@ -261,6 +275,14 @@ export class PixelRouterProvider extends BaseProvider {
           });
         await entry.poll;
       }
+      if (entry.result === "invalid")
+        return {
+          status: "failed",
+          error:
+            "Rejected output for Pixel Router job " +
+            jobId +
+            ". Check activity before retrying.",
+        };
       if (entry.result === "failed")
         return { status: "failed", error: "Pixel Router generation failed" };
       return entry.result
@@ -275,7 +297,9 @@ export class PixelRouterProvider extends BaseProvider {
     const result = await this.getStatus(jobId);
     if (result.status === "failed") {
       this.jobs.delete(jobId);
-      throw new TerminalFailure("Pixel Router job " + jobId + " failed");
+      throw new TerminalFailure(
+        result.error ?? "Pixel Router job " + jobId + " failed",
+      );
     }
     if (!result.output) throw new Error("Pixel Router job is still processing");
     this.jobs.delete(jobId);
