@@ -424,3 +424,11 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for development setup.
 ## License
 
 Apache-2.0 — see [LICENSE.md](LICENSE.md)
+
+## Optional Pixel Router image and video generation
+
+Import PixelRouterProvider from vargai/providers. Supply PIXELROUTER_API_KEY or pass {apiKey} to the constructor. Call generateImage(prompt) or textToVideo(prompt). The queue form accepts submit("auto", {type:"image",prompt}).
+
+Sandbox keys return saved samples. Live calls send the prompt to Pixel Router and its selected provider. Set `PIXELROUTER_MAX_USD` to a positive USD limit per output before using a live key. Check job activity before retrying an interrupted request.
+
+The queue accepts up to 256 outstanding jobs per provider instance. Poll each ID until completion or failure to free its slot. The instance retains the last 256 terminal statuses for collection. Call `getResult` to collect a result once.

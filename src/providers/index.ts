@@ -41,6 +41,7 @@ export {
   textToSpeech,
   VOICES,
 } from "./elevenlabs";
+export { PixelRouterProvider } from "./pixelrouter";
 // Fal.ai provider (video/image generation)
 export {
   FalProvider,
