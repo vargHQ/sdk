@@ -212,13 +212,15 @@ export class PixelRouterProvider extends BaseProvider {
       throw new Error("Invalid Pixel Router timeout");
     return pixelRouter(this.config.apiKey, AbortSignal.timeout(ms));
   }
+  // The executor reads status.output directly. Keep recent terminal
+  // statuses separately so only outstanding work reserves a queue slot.
+  private readonly terminal = new Map<string, JobStatusUpdate>();
   private readonly jobs = new Map<
     string,
     {
       ticket: Ticket;
       api: ReturnType<typeof pixelRouter>;
-      result?: Checked;
-      poll?: Promise<Checked>;
+      poll?: Promise<JobStatusUpdate>;
     }
   >();
 
@@ -259,50 +261,58 @@ export class PixelRouterProvider extends BaseProvider {
     }
   }
 
+  private finish(jobId: string, result: Checked): JobStatusUpdate {
+    if (!result) return { status: "processing" };
+    const status: JobStatusUpdate =
+      result === "invalid"
+        ? {
+            status: "failed",
+            error:
+              "Rejected output for Pixel Router job " +
+              jobId +
+              ". Check activity before retrying.",
+          }
+        : result === "failed"
+          ? { status: "failed", error: "Pixel Router generation failed" }
+          : { status: "completed", output: result };
+    this.jobs.delete(jobId);
+    if (this.terminal.size >= 256) {
+      const oldest = this.terminal.keys().next().value;
+      if (oldest !== undefined) this.terminal.delete(oldest);
+    }
+    this.terminal.set(jobId, status);
+    return status;
+  }
+
   async getStatus(jobId: string): Promise<JobStatusUpdate> {
+    const finished = this.terminal.get(jobId);
+    if (finished) return finished;
     const entry = this.jobs.get(jobId);
     if (!entry) throw new Error("Unknown Pixel Router job");
-    try {
-      if (!entry.result) {
-        entry.poll ??= entry.api
-          .check(entry.ticket)
-          .then((result) => {
-            entry.result = result;
-            return result;
-          })
-          .finally(() => {
-            entry.poll = undefined;
-          });
-        await entry.poll;
-      }
-      if (entry.result === "invalid")
-        return {
-          status: "failed",
-          error:
-            "Rejected output for Pixel Router job " +
-            jobId +
-            ". Check activity before retrying.",
-        };
-      if (entry.result === "failed")
-        return { status: "failed", error: "Pixel Router generation failed" };
-      return entry.result
-        ? { status: "completed", output: entry.result }
-        : { status: "processing" };
-    } catch {
-      throw new Error("Check Pixel Router job " + jobId + " before retrying.");
-    }
+    entry.poll ??= entry.api
+      .check(entry.ticket)
+      .then((result) => this.finish(jobId, result))
+      .catch(() => {
+        throw new Error(
+          "Check Pixel Router job " + jobId + " before retrying.",
+        );
+      })
+      .finally(() => {
+        entry.poll = undefined;
+      });
+    return entry.poll;
   }
 
   async getResult(jobId: string) {
     const result = await this.getStatus(jobId);
     if (result.status === "failed") {
-      this.jobs.delete(jobId);
+      this.terminal.delete(jobId);
       throw new TerminalFailure(
         result.error ?? "Pixel Router job " + jobId + " failed",
       );
     }
     if (!result.output) throw new Error("Pixel Router job is still processing");
-    this.jobs.delete(jobId);
+    this.terminal.delete(jobId);
     return result.output;
   }
 

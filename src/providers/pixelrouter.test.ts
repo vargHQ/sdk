@@ -1,7 +1,17 @@
-import { test } from "bun:test";
+import { test, beforeEach, afterEach } from "bun:test";
 import assert from "node:assert/strict";
 import { PixelRouterProvider } from "./pixelrouter";
 const key = "pr_test_" + "a".repeat(48);
+
+let previousCap: string | undefined;
+beforeEach(() => {
+  previousCap = process.env.PIXELROUTER_MAX_USD;
+  process.env.PIXELROUTER_MAX_USD = "0.25";
+});
+afterEach(() => {
+  if (previousCap === undefined) delete process.env.PIXELROUTER_MAX_USD;
+  else process.env.PIXELROUTER_MAX_USD = previousCap;
+});
 
 async function exercise() {
   const provider = new PixelRouterProvider({ apiKey: key });
@@ -17,9 +27,7 @@ async function exercise() {
 test("Pixel Router verifies the receipt and never repeats an uncertain POST", async () => {
   const original = globalThis.fetch;
   const oldKey = process.env.PIXELROUTER_API_KEY;
-  const oldMax = process.env.PIXELROUTER_MAX_USD;
   process.env.PIXELROUTER_API_KEY = key;
-  process.env.PIXELROUTER_MAX_USD = "0.25";
   let count = 0;
   let price = 0.05;
   let lost = false;
@@ -73,8 +81,6 @@ test("Pixel Router verifies the receipt and never repeats an uncertain POST", as
     globalThis.fetch = original;
     if (oldKey === undefined) delete process.env.PIXELROUTER_API_KEY;
     else process.env.PIXELROUTER_API_KEY = oldKey;
-    if (oldMax === undefined) delete process.env.PIXELROUTER_MAX_USD;
-    else process.env.PIXELROUTER_MAX_USD = oldMax;
   }
 });
 
@@ -190,6 +196,43 @@ test("invalid terminal outputs can be collected, while transport errors keep the
     await assert.rejects(provider.getResult(id), /Rejected output/);
     await assert.rejects(provider.getStatus(id), /Unknown Pixel Router job/);
     assert.equal(polls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("status-only consumers can complete more than a full queue without evicting pending tickets", async () => {
+  const original = globalThis.fetch;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const quote = {
+    sandbox: true,
+    model: "fixture/image",
+    type: "image",
+    cost_usd: 0.05,
+  };
+  let count = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/quotes")) return Response.json(quote);
+    const status =
+      count++ === 0 ? "pending" : count % 2 ? "completed" : "failed";
+    return Response.json({
+      ...quote,
+      status,
+      id: "gen_" + crypto.randomUUID(),
+      output: "/media/test.png",
+    });
+  };
+  try {
+    const input = { prompt: "lake", type: "image" };
+    const pending = await provider.submit(quote.model, input);
+    let last = "";
+    for (let i = 0; i < 258; i++) {
+      last = await provider.submit(quote.model, input);
+      const result = await provider.getStatus(last);
+      assert.equal(result.status, i % 2 ? "completed" : "failed");
+    }
+    assert.equal((await provider.getStatus(pending)).status, "processing");
+    assert.ok(await provider.getResult(last));
   } finally {
     globalThis.fetch = original;
   }
