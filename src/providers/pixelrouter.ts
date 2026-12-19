@@ -27,6 +27,11 @@ function amount(value: unknown): number {
   return value;
 }
 
+class UncertainSubmission extends Error {}
+// Pixel Router times out unresolved jobs after 90 minutes. Include a grace
+// period for the server to settle the receipt before reclaiming capacity.
+const reservationMs = 95 * 60_000;
+
 function pixelRouter(
   key = process.env.PIXELROUTER_API_KEY?.trim() ?? "",
   signal?: AbortSignal,
@@ -97,8 +102,9 @@ function pixelRouter(
       body.model = quote.model;
       body.max_cost = quote.limit;
     }
+    const requestId = crypto.randomUUID();
     try {
-      const job = await api("generations", body, crypto.randomUUID());
+      const job = await api("generations", body, requestId);
       const id = job.id;
       if (
         typeof id !== "string" ||
@@ -114,8 +120,9 @@ function pixelRouter(
         initial: job,
       };
     } catch {
-      throw new Error(
-        "Submission uncertain. Check Pixel Router activity before retrying.",
+      throw new UncertainSubmission(
+        "Submission uncertain. Check Pixel Router activity before retrying. Request " +
+          requestId,
       );
     }
   }
@@ -202,6 +209,7 @@ export class PixelRouterProvider extends BaseProvider {
   readonly name = "pixelrouter";
   private readonly directTimeout?: number;
   private submitting = 0;
+  private readonly uncertainUntil: number[] = [];
   constructor(config: ProviderConfig = {}) {
     super(config);
     this.directTimeout = config.timeout;
@@ -219,6 +227,7 @@ export class PixelRouterProvider extends BaseProvider {
     string,
     {
       ticket: Ticket;
+      expires: number;
       api: ReturnType<typeof pixelRouter>;
       poll?: Promise<JobStatusUpdate>;
     }
@@ -241,9 +250,15 @@ export class PixelRouterProvider extends BaseProvider {
     )
       throw new Error("Only text and aspect_ratio are supported");
     // Reserve capacity before awaiting any quote or paid submission.
-    if (this.jobs.size + this.submitting >= 256)
+    const now = Date.now();
+    while (this.uncertainUntil.length && this.uncertainUntil[0]! <= now)
+      this.uncertainUntil.shift();
+    for (const [id, entry] of this.jobs) {
+      if (!entry.poll && entry.expires <= now) this.jobs.delete(id);
+    }
+    if (this.jobs.size + this.submitting + this.uncertainUntil.length >= 256)
       throw new Error(
-        "Collect a Pixel Router result before submitting more jobs",
+        "Collect a Pixel Router result or wait for unresolved jobs to expire",
       );
     this.submitting++;
     try {
@@ -254,8 +269,16 @@ export class PixelRouterProvider extends BaseProvider {
         prompt: inputs.prompt,
         aspect_ratio: String(inputs.aspect_ratio ?? "16:9"),
       });
-      this.jobs.set(ticket.id, { api, ticket });
+      this.jobs.set(ticket.id, {
+        api,
+        ticket,
+        expires: Date.now() + reservationMs,
+      });
       return ticket.id;
+    } catch (error) {
+      if (error instanceof UncertainSubmission)
+        this.uncertainUntil.push(Date.now() + reservationMs);
+      throw error;
     } finally {
       this.submitting--;
     }
@@ -292,10 +315,14 @@ export class PixelRouterProvider extends BaseProvider {
     entry.poll ??= entry.api
       .check(entry.ticket)
       .then((result) => this.finish(jobId, result))
-      .catch(() => {
-        throw new Error(
-          "Check Pixel Router job " + jobId + " before retrying.",
-        );
+      .catch((): JobStatusUpdate => {
+        // JobRunner stops polling on exceptions. Only the receipt GET can be retried.
+        const error = "Check Pixel Router job " + jobId + " before retrying.";
+        if (Date.now() >= entry.expires) {
+          this.jobs.delete(jobId);
+          return { status: "failed", error };
+        }
+        return { status: "processing", error };
       })
       .finally(() => {
         entry.poll = undefined;
@@ -305,14 +332,16 @@ export class PixelRouterProvider extends BaseProvider {
 
   async getResult(jobId: string) {
     const result = await this.getStatus(jobId);
+    if (result.status === "processing")
+      throw new Error(result.error ?? "Pixel Router job is still processing");
+    if (this.terminal.get(jobId) !== result || !this.terminal.delete(jobId))
+      throw new Error("Pixel Router result already collected or expired");
     if (result.status === "failed") {
-      this.terminal.delete(jobId);
       throw new TerminalFailure(
         result.error ?? "Pixel Router job " + jobId + " failed",
       );
     }
     if (!result.output) throw new Error("Pixel Router job is still processing");
-    this.terminal.delete(jobId);
     return result.output;
   }
 

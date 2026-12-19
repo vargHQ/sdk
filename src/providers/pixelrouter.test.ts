@@ -237,3 +237,111 @@ test("status-only consumers can complete more than a full queue without evicting
     globalThis.fetch = original;
   }
 });
+
+test("only one concurrent collector receives a completed result", async () => {
+  const original = globalThis.fetch;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const quote = {
+    sandbox: true,
+    type: "image",
+    model: "fixture/image",
+    cost_usd: 0.05,
+  };
+  globalThis.fetch = async () =>
+    Response.json({
+      ...quote,
+      id: "gen_" + crypto.randomUUID(),
+      status: "completed",
+      output: "/media/art.png",
+    });
+  try {
+    const id = await provider.submit(quote.model, {
+      type: "image",
+      prompt: "lake",
+    });
+    const results = await Promise.allSettled([
+      provider.getResult(id),
+      provider.getResult(id),
+    ]);
+    assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+    await assert.rejects(provider.getStatus(id), /Unknown/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("uncertain submissions and abandoned jobs hold capacity through the upstream deadline", async () => {
+  const original = globalThis.fetch;
+  const now = Date.now;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const quote = {
+    sandbox: true,
+    type: "image",
+    model: "fixture/image",
+    cost_usd: 0.05,
+  };
+  const submit = () =>
+    provider.submit(quote.model, { type: "image", prompt: "lake" });
+  let posts = 0;
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/quotes")) return Response.json(quote);
+    if (++posts === 1) throw new Error("lost response");
+    return Response.json({
+      sandbox: true,
+      id: "gen_" + crypto.randomUUID(),
+      status: "pending",
+    });
+  };
+  try {
+    await assert.rejects(submit, /uncertain.*[0-9a-f-]{36}/);
+    for (let i = 1; i < 256; i++) await submit();
+    await assert.rejects(submit, /Collect/);
+    assert.equal(posts, 256);
+    Date.now = () => now() + 96 * 60_000;
+    await submit();
+    assert.equal(posts, 257);
+  } finally {
+    Date.now = now;
+    globalThis.fetch = original;
+  }
+});
+
+test("an executor keeps polling the same receipt after an interrupted GET", async () => {
+  const original = globalThis.fetch;
+  const provider = new PixelRouterProvider({ apiKey: key });
+  const quote = {
+    sandbox: true,
+    type: "image",
+    model: "fixture/image",
+    cost_usd: 0.05,
+  };
+  const id = "gen_" + crypto.randomUUID();
+  let posts = 0,
+    polls = 0;
+  globalThis.fetch = async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/quotes")) return Response.json(quote);
+    if (path.endsWith("/generations")) {
+      posts++;
+      return Response.json({ sandbox: true, id, status: "pending" });
+    }
+    assert.equal(path, "/v1/generations/" + id);
+    if (++polls === 1) throw new Error("connection reset");
+    return Response.json({
+      ...quote,
+      id,
+      status: "completed",
+      output: "/media/art.png",
+    });
+  };
+  try {
+    await provider.submit(quote.model, { type: "image", prompt: "lake" });
+    assert.equal((await provider.getStatus(id)).status, "processing");
+    assert.equal((await provider.getStatus(id)).status, "processing");
+    assert.equal((await provider.getStatus(id)).status, "completed");
+    assert.equal(posts, 1);
+    assert.equal(polls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
