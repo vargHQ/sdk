@@ -58,6 +58,7 @@ export {
   extractAudio,
   // Fal
   FalProvider,
+  PixelRouterProvider,
   // FFmpeg
   FFmpegProvider,
   // Fireworks
