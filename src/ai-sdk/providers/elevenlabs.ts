@@ -21,28 +21,30 @@ import type { MusicModelV3, MusicModelV3CallOptions } from "../music-model";
  * call the gateway's GET /v1/voices endpoint to browse/search.
  */
 const VOICES: Record<string, string> = {
-  // Current ElevenLabs premade voices (source: skills/varg-ai/references/models.md)
+  // ElevenLabs removes its Default voices on December 31, 2026. Names with a trailing
+  // comment point to the replacement ElevenLabs lists for them. These live in the Voice
+  // Library, so API calls need a paid ElevenLabs plan.
   adam: "pNInz6obpgDQGcFmaJgB",
-  alice: "Xb7hH8MSUJpSbSDYk0k2",
+  alice: "BFd5oBc2DDna33pSi4Gf", // Alicia
   bella: "hpp4J3VqNfWAUOO0d1Us",
-  bill: "pqHfZKP75CvOlQylNhV4",
-  brian: "nPczCjzI2devNBz1zQrb",
-  callum: "N2lVS1w4EtoT3dr4eOWO",
-  charlie: "IKne3meq5aSn9XLyUdCD",
-  chris: "iP95p4xoKVk53GoZ742B",
-  daniel: "onwK4e9ZLuTAKqWW03F9",
-  eric: "cjVigY5qzO86Huf0OWal",
-  george: "JBFqnCBsd6RMkjVDRZzb",
-  harry: "SOYHLrjzK2X1ezoPC6cr",
-  jessica: "cgSgspJ2msm6clMCkdW9",
-  laura: "FGY2WhTYpPnrIDTdsKH5",
-  liam: "TX3LPaxmHKxFdv7VOQHJ",
-  lily: "pFZP5JQG7iQjIQuC4Bku",
-  matilda: "XrExE9yKIg1WjnnlVkGX",
-  river: "SAz9YHcvj6GT2YYXdXww",
-  roger: "CwhRBWXzGAHq8TQ4Fs17",
-  sarah: "EXAVITQu4vr4xnSDxMaL",
-  will: "bIHbv24MWmeRgasZH58o",
+  bill: "FrS6cKLB1wg4WYgPa9GW", // Wyatt
+  brian: "8dEUmyPMdDdK91vboYih", // Sawyer
+  callum: "fs2OqxduwXgp9foh2xjK", // Callum
+  charlie: "jSuBIjxMKhqIfb0wCK1F", // Baxter
+  chris: "AaOhDHYJ1XLZk74lXhdE", // Caleb
+  daniel: "fnYMz3F5gMEDGMWcH1ex", // Finley
+  eric: "l7kNoIfnJKPg7779LI2t", // Eddie
+  george: "6WwXjDDEMyNmFG95zycZ", // Eldrin
+  harry: "10NkTYmU7tSz3Kkl3Lex", // Kaelen
+  jessica: "g7LVvkPWALzPxOQbF6OE", // Jade
+  laura: "WQP7cQUF5aAS6Axh5yaa", // Elara
+  liam: "ktkP7Nsj67dw2zcplQYt", // Lawrence
+  lily: "22N9cF8z0o7y23njdyaY", // Florence
+  matilda: "QtY3JBOUKEB5xzrRfOKc", // Maisie
+  river: "dvbL7qkNGZY1IqPGZAjM", // Elowen
+  roger: "gOupLcAkjEnguROwi4oS", // Darian
+  sarah: "OZ0L6eISlOejga3XjDFt", // Talia
+  will: "7QN34D2r3hCNwbOYIeK0", // Warren
   // Legacy
   rachel: "21m00Tcm4TlvDq8ikWAM",
 };

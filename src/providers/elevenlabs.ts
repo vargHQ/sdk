@@ -193,28 +193,30 @@ export class ElevenLabsProvider extends BaseProvider {
  * call the gateway's GET /v1/voices endpoint to browse/search.
  */
 export const VOICES = {
-  // Current ElevenLabs premade voices (source: skills/varg-ai/references/models.md)
+  // ElevenLabs removes its Default voices on December 31, 2026. Names with a trailing
+  // comment point to the replacement ElevenLabs lists for them. These live in the Voice
+  // Library, so API calls need a paid ElevenLabs plan.
   ADAM: "pNInz6obpgDQGcFmaJgB",
-  ALICE: "Xb7hH8MSUJpSbSDYk0k2",
+  ALICE: "BFd5oBc2DDna33pSi4Gf", // Alicia
   BELLA: "hpp4J3VqNfWAUOO0d1Us",
-  BILL: "pqHfZKP75CvOlQylNhV4",
-  BRIAN: "nPczCjzI2devNBz1zQrb",
-  CALLUM: "N2lVS1w4EtoT3dr4eOWO",
-  CHARLIE: "IKne3meq5aSn9XLyUdCD",
-  CHRIS: "iP95p4xoKVk53GoZ742B",
-  DANIEL: "onwK4e9ZLuTAKqWW03F9",
-  ERIC: "cjVigY5qzO86Huf0OWal",
-  GEORGE: "JBFqnCBsd6RMkjVDRZzb",
-  HARRY: "SOYHLrjzK2X1ezoPC6cr",
-  JESSICA: "cgSgspJ2msm6clMCkdW9",
-  LAURA: "FGY2WhTYpPnrIDTdsKH5",
-  LIAM: "TX3LPaxmHKxFdv7VOQHJ",
-  LILY: "pFZP5JQG7iQjIQuC4Bku",
-  MATILDA: "XrExE9yKIg1WjnnlVkGX",
-  RIVER: "SAz9YHcvj6GT2YYXdXww",
-  ROGER: "CwhRBWXzGAHq8TQ4Fs17",
-  SARAH: "EXAVITQu4vr4xnSDxMaL",
-  WILL: "bIHbv24MWmeRgasZH58o",
+  BILL: "FrS6cKLB1wg4WYgPa9GW", // Wyatt
+  BRIAN: "8dEUmyPMdDdK91vboYih", // Sawyer
+  CALLUM: "fs2OqxduwXgp9foh2xjK", // Callum
+  CHARLIE: "jSuBIjxMKhqIfb0wCK1F", // Baxter
+  CHRIS: "AaOhDHYJ1XLZk74lXhdE", // Caleb
+  DANIEL: "fnYMz3F5gMEDGMWcH1ex", // Finley
+  ERIC: "l7kNoIfnJKPg7779LI2t", // Eddie
+  GEORGE: "6WwXjDDEMyNmFG95zycZ", // Eldrin
+  HARRY: "10NkTYmU7tSz3Kkl3Lex", // Kaelen
+  JESSICA: "g7LVvkPWALzPxOQbF6OE", // Jade
+  LAURA: "WQP7cQUF5aAS6Axh5yaa", // Elara
+  LIAM: "ktkP7Nsj67dw2zcplQYt", // Lawrence
+  LILY: "22N9cF8z0o7y23njdyaY", // Florence
+  MATILDA: "QtY3JBOUKEB5xzrRfOKc", // Maisie
+  RIVER: "dvbL7qkNGZY1IqPGZAjM", // Elowen
+  ROGER: "gOupLcAkjEnguROwi4oS", // Darian
+  SARAH: "OZ0L6eISlOejga3XjDFt", // Talia
+  WILL: "7QN34D2r3hCNwbOYIeK0", // Warren
   // Legacy
   RACHEL: "21m00Tcm4TlvDq8ikWAM",
 };
