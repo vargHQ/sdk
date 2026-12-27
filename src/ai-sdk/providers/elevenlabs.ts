@@ -23,13 +23,14 @@ import type { MusicModelV3, MusicModelV3CallOptions } from "../music-model";
 const VOICES: Record<string, string> = {
   // ElevenLabs removes its Default voices on December 31, 2026. Names with a trailing
   // comment point to the replacement ElevenLabs lists for them. These live in the Voice
-  // Library, so API calls need a paid ElevenLabs plan.
+  // Library, so API calls need a paid ElevenLabs plan. Callum's listed ID returns
+  // voice_not_found, so his is the Voice Library voice with the same name.
   adam: "pNInz6obpgDQGcFmaJgB",
   alice: "BFd5oBc2DDna33pSi4Gf", // Alicia
   bella: "hpp4J3VqNfWAUOO0d1Us",
   bill: "FrS6cKLB1wg4WYgPa9GW", // Wyatt
   brian: "8dEUmyPMdDdK91vboYih", // Sawyer
-  callum: "fs2OqxduwXgp9foh2xjK", // Callum
+  callum: "5OSluWlAJntR1KG2pWaB", // Callum
   charlie: "jSuBIjxMKhqIfb0wCK1F", // Baxter
   chris: "AaOhDHYJ1XLZk74lXhdE", // Caleb
   daniel: "fnYMz3F5gMEDGMWcH1ex", // Finley

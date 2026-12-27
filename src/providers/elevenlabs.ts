@@ -195,13 +195,14 @@ export class ElevenLabsProvider extends BaseProvider {
 export const VOICES = {
   // ElevenLabs removes its Default voices on December 31, 2026. Names with a trailing
   // comment point to the replacement ElevenLabs lists for them. These live in the Voice
-  // Library, so API calls need a paid ElevenLabs plan.
+  // Library, so API calls need a paid ElevenLabs plan. Callum's listed ID returns
+  // voice_not_found, so his is the Voice Library voice with the same name.
   ADAM: "pNInz6obpgDQGcFmaJgB",
   ALICE: "BFd5oBc2DDna33pSi4Gf", // Alicia
   BELLA: "hpp4J3VqNfWAUOO0d1Us",
   BILL: "FrS6cKLB1wg4WYgPa9GW", // Wyatt
   BRIAN: "8dEUmyPMdDdK91vboYih", // Sawyer
-  CALLUM: "fs2OqxduwXgp9foh2xjK", // Callum
+  CALLUM: "5OSluWlAJntR1KG2pWaB", // Callum
   CHARLIE: "jSuBIjxMKhqIfb0wCK1F", // Baxter
   CHRIS: "AaOhDHYJ1XLZk74lXhdE", // Caleb
   DANIEL: "fnYMz3F5gMEDGMWcH1ex", // Finley
