@@ -104,6 +104,20 @@ export function createDeftrouter(
     return response;
   }
 
+  async function saveTask(id: string, signal: AbortSignal) {
+    if (!settings.onTask) return;
+    // Hand over the accepted ID even if cancellation raced the response.
+    const saved = Promise.resolve(settings.onTask(id));
+    await new Promise<void>((resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) abort();
+      saved
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener("abort", abort));
+    });
+  }
+
   async function resume(id: string, abort?: AbortSignal) {
     const path = `/${taskId(id)}`;
     const signal = AbortSignal.any([
@@ -174,13 +188,14 @@ export function createDeftrouter(
               await request("", signal, body, idempotencyKey)
             ).json();
             id = taskId(job?.id);
-          } catch {
+          } catch (cause) {
             throw new Error(
               "No confirmed task ID. Check Task Logs before retrying. Keep the same key and payload.",
+              { cause },
             );
           }
           try {
-            await settings.onTask?.(id);
+            await saveTask(id, signal);
             const video = await resume(id, options.abortSignal);
             return {
               videos: [video],

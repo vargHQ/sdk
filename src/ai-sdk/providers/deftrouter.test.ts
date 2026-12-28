@@ -213,3 +213,38 @@ test("cancellation before quote and during polling never sends another order", a
   await expect(pending).rejects.toThrow();
   expect(calls.map((c) => c.init.method)).toEqual(["GET"]);
 });
+test("a failed submission keeps the HTTP status for diagnosis", async () => {
+  const { calls, defaults } = fixture(quote, new Response("", { status: 429 }));
+  const error = await generateVideo(defaults).catch((e: Error) => e);
+  if (!(error instanceof Error)) throw new Error("expected rejection");
+  expect(error.message).toContain("No confirmed task ID");
+  expect(error.cause).toBeInstanceOf(Error);
+  expect((error.cause as Error).message).toContain("HTTP 429");
+  expect(calls).toHaveLength(2);
+});
+test("abort while saving the ID preserves it and never polls", async () => {
+  const controller = new AbortController();
+  const reason = new Error("worker stopped");
+  const methods: string[] = [];
+  const client = createDeftrouter({
+    apiKey: "test-only",
+    fetch: async (url, init) => {
+      methods.push(init.method ?? "GET");
+      return Response.json(url.endsWith("/quote") ? quote : { id: job });
+    },
+    onTask: () => {
+      queueMicrotask(() => controller.abort(reason));
+      return new Promise<void>(() => {});
+    },
+  });
+  const error = await generateVideo({
+    model: client.videoModel(modelId),
+    prompt: "pan",
+    providerOptions,
+    abortSignal: controller.signal,
+  }).catch((e: Error) => e);
+  if (!(error instanceof Error)) throw new Error("expected rejection");
+  expect(error.message).toContain(job);
+  expect(error.cause).toBe(reason);
+  expect(methods).toEqual(["POST", "POST"]);
+}, 1000);
