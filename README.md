@@ -388,7 +388,24 @@ ELEVENLABS_API_KEY=xxx             # ElevenLabs direct
 OPENAI_API_KEY=sk_xxx              # OpenAI / Sora
 REPLICATE_API_TOKEN=r8_xxx         # Replicate
 KREA_API_KEY=xxx                   # Krea direct (krea.imageModel("krea"))
+DEFTROUTER_API_KEY=xxx             # Deftrouter video, server-side only
 ```
+
+For Deftrouter, pass a unique, persisted key per intended clip and an explicit quote ceiling in USD. This checks an estimate before a **paid** submission. It does not cap the final invoice.
+
+```ts
+import { createDeftrouter, generateVideo } from "vargai/ai";
+
+const client = createDeftrouter({ onTask: saveTaskId });
+const { video } = await generateVideo({
+  model: client.videoModel("magi-2"),
+  prompt: "Slow push in on the bottle",
+  duration: 6,
+  providerOptions: { deftrouter: { resolution: "1080p", maxQuoteUsd: 0.6, idempotencyKey: clipKey } },
+});
+```
+
+Supply your own `saveTaskId` and `clipKey`. After a disconnect, use `await client.resume(savedTaskId)` for the bytes. If no ID was returned, check task logs before retrying with the same key and payload. This adapter takes one clip per call. Use native resolution tiers and pre-uploaded references via `providerOptions.deftrouter`.
 
 See the [BYOK docs](https://docs.varg.ai/sdk/byok) for details.
 
