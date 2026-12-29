@@ -53,6 +53,12 @@ export type {
   MusicModelV3ProviderMetadata,
 } from "./music-model";
 export {
+  createDeftrouter,
+  type DeftrouterProvider,
+  type DeftrouterSettings,
+  deftrouter,
+} from "./providers/deftrouter";
+export {
   type AudioTrack,
   type Clip as EditlyClip,
   type EditlyConfig,
