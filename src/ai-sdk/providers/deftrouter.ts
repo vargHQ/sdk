@@ -79,15 +79,22 @@ function payload(model: string, o: VideoModelV3CallOptions) {
 export function createDeftrouter(
   settings: DeftrouterSettings = {},
 ): DeftrouterProvider {
+  function accountKey() {
+    const apiKey = settings.apiKey ?? process.env.DEFTROUTER_API_KEY;
+    if (!apiKey) throw new Error("DEFTROUTER_API_KEY is required");
+    return apiKey;
+  }
+
+  class TransientPollError extends Error {}
+
   async function request(
+    apiKey: string,
     path: string,
     signal: AbortSignal,
     body?: string,
     key?: string,
   ) {
     signal.throwIfAborted();
-    const apiKey = settings.apiKey ?? process.env.DEFTROUTER_API_KEY;
-    if (!apiKey) throw new Error("DEFTROUTER_API_KEY is required");
     const response = await (settings.fetch ?? fetch)(base + path, {
       method: body ? "POST" : "GET",
       body,
@@ -99,6 +106,11 @@ export function createDeftrouter(
         ...(key && { "Idempotency-Key": key }),
       },
     });
+    if ([502, 503, 504].includes(response.status) && !body) {
+      throw new TransientPollError(
+        `Deftrouter request failed (HTTP ${response.status})`,
+      );
+    }
     if (!response.ok)
       throw new Error(`Deftrouter request failed (HTTP ${response.status})`);
     return response;
@@ -118,20 +130,38 @@ export function createDeftrouter(
     });
   }
 
-  async function resume(id: string, abort?: AbortSignal) {
+  async function recover(apiKey: string, id: string, abort?: AbortSignal) {
     const path = `/${taskId(id)}`;
     const signal = AbortSignal.any([
       AbortSignal.timeout(30 * 60_000),
       ...(abort ? [abort] : []),
     ]);
+    let retries = 0;
     for (;;) {
-      const { status } = await (await request(path, signal)).json();
+      let status: unknown;
+      try {
+        const poll = await request(apiKey, path, signal);
+        status = (await poll.json())?.status;
+      } catch (cause) {
+        signal.throwIfAborted();
+        // A fetch transport failure or a transient gateway error during status
+        // lookup may be retried. Never replay either POST or a failed download.
+        if (
+          retries < 2 &&
+          (cause instanceof TransientPollError || cause instanceof TypeError)
+        ) {
+          retries++;
+          await wait(signal);
+          continue;
+        }
+        throw new Error(`Could not check task ${id}`, { cause });
+      }
       if (status === "completed") break;
       if (status !== "queued" && status !== "in_progress")
         throw new Error("Deftrouter task did not complete");
       await wait(signal);
     }
-    const video = await request(`${path}/content`, signal);
+    const video = await request(apiKey, `${path}/content`, signal);
     if (
       video.headers.get("content-type")?.split(";")[0]?.trim() !== "video/mp4"
     ) {
@@ -144,7 +174,9 @@ export function createDeftrouter(
 
   return {
     specificationVersion: "v3",
-    resume,
+    async resume(id, signal) {
+      return recover(accountKey(), id, signal);
+    },
     imageModel(modelId) {
       throw new NoSuchModelError({ modelId, modelType: "imageModel" });
     },
@@ -165,11 +197,15 @@ export function createDeftrouter(
             modelId,
             options,
           );
+          // Keep the quote, order and retrieval bound to one credential.
+          const apiKey = accountKey();
           const timeout = AbortSignal.timeout(60_000);
           const signal = options.abortSignal
             ? AbortSignal.any([timeout, options.abortSignal])
             : timeout;
-          const quote = await (await request("/quote", signal, body)).json();
+          const quote = await (
+            await request(apiKey, "/quote", signal, body)
+          ).json();
           if (
             quote?.model !== modelId ||
             !Number.isFinite(quote.usd) ||
@@ -185,7 +221,7 @@ export function createDeftrouter(
           let id: string;
           try {
             const job = await (
-              await request("", signal, body, idempotencyKey)
+              await request(apiKey, "", signal, body, idempotencyKey)
             ).json();
             id = taskId(job?.id);
           } catch (cause) {
@@ -196,7 +232,7 @@ export function createDeftrouter(
           }
           try {
             await saveTask(id, signal);
-            const video = await resume(id, options.abortSignal);
+            const video = await recover(apiKey, id, options.abortSignal);
             return {
               videos: [video],
               warnings: [],

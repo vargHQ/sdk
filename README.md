@@ -405,7 +405,7 @@ const { video } = await generateVideo({
 });
 ```
 
-Supply your own `saveTaskId` and `clipKey`. After a disconnect, use `await client.resume(savedTaskId)` for the bytes. If no ID was returned, check task logs before retrying with the same key and payload. This adapter takes one clip per call. Use native resolution tiers and pre-uploaded references via `providerOptions.deftrouter`.
+Supply your own `saveTaskId` and `clipKey`. Save the originating account alongside the task ID, keeping secrets out of logs. Each call uses a single credential for its entire lifetime. After a disconnect, use a client configured for the original account and call `await client.resume(savedTaskId)` for the bytes. The client retries status reads at most twice per operation for fetch TypeErrors and HTTP 502, 503 or 504. It never automatically retries a quote, submission or download. If no ID was returned, check task logs before retrying with the same key and payload. This adapter takes one clip per call. Use native resolution tiers and pre-uploaded references via `providerOptions.deftrouter`.
 
 See the [BYOK docs](https://docs.varg.ai/sdk/byok) for details.
 

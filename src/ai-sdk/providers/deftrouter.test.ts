@@ -248,3 +248,183 @@ test("abort while saving the ID preserves it and never polls", async () => {
   expect(error.cause).toBe(reason);
   expect(methods).toEqual(["POST", "POST"]);
 }, 1000);
+
+test("one operation keeps the account used at the start, even during rotation", async () => {
+  const accounts: string[] = [];
+  const steps = [
+    Response.json(quote),
+    Response.json({ id: job }),
+    Response.json({ status: "completed" }),
+    clip(),
+    Response.json({ status: "completed" }),
+    clip(),
+  ];
+  let tenant = "fixture-A";
+  const client = createDeftrouter({
+    get apiKey() {
+      return tenant;
+    },
+    fetch: async (_url, init) => {
+      accounts.push(new Headers(init.headers).get("Authorization") ?? "");
+      tenant = accounts.length < 4 ? "fixture-B" : "fixture-C";
+      const response = steps.shift();
+      if (!response) throw new Error("unexpected request");
+      return response;
+    },
+  });
+  await generateVideo({
+    model: client.videoModel(modelId),
+    prompt: "pan",
+    providerOptions,
+  });
+  // A separate recovery operation starts after a rotation. It must retain
+  // its initial account, including during download.
+  tenant = "fixture-B";
+  await client.resume(job);
+  expect(accounts).toEqual([
+    ...Array(4).fill("Bearer fixture-A"),
+    ...Array(2).fill("Bearer fixture-B"),
+  ]);
+});
+
+test("gateway and transport interruptions retry only the status GET", async () => {
+  const { calls, defaults, ids } = fixture(
+    quote,
+    { id: job },
+    new Response("", { status: 503 }),
+    new TypeError("fetch failed"),
+    { status: "completed" },
+    clip(),
+  );
+  const bytes = (await generateVideo(defaults)).video.uint8Array;
+  expect([...bytes]).toEqual([0, 1, 2]);
+  expect(ids).toEqual([job]);
+  expect(calls.map((c) => [c.init.method, c.url])).toEqual([
+    ["POST", `${root}/quote`],
+    ["POST", root],
+    ["GET", `${root}/${job}`],
+    ["GET", `${root}/${job}`],
+    ["GET", `${root}/${job}`],
+    ["GET", `${root}/${job}/content`],
+  ]);
+}, 10000);
+
+test("persistent failures stop after two status retries with the same job", async () => {
+  const { calls, client } = fixture(
+    ...[502, 503, 504].map((status) => new Response("", { status })),
+  );
+  await expect(client.resume(job)).rejects.toThrow(job);
+  expect(calls.map((c) => c.init.method)).toEqual(["GET", "GET", "GET"]);
+}, 10000);
+
+test("an authorization failure or a throttled status lookup stops immediately", async () => {
+  for (const status of [401, 403, 429]) {
+    const { calls, client } = fixture(new Response("", { status }));
+    await expect(client.resume(job)).rejects.toThrow(job);
+    expect(calls).toHaveLength(1);
+  }
+});
+
+test("cancel during a transient status delay stops the retry", async () => {
+  const { calls, client } = fixture(new Response("", { status: 503 }));
+  const controller = new AbortController();
+  const pending = client.resume(job, controller.signal);
+  await new Promise((r) => setTimeout(r, 10));
+  controller.abort();
+  await expect(pending).rejects.toThrow();
+  expect(calls).toHaveLength(1);
+});
+
+test("missing credentials reject the resume promise", async () => {
+  const client = createDeftrouter({ apiKey: "" });
+  const pending = client.resume(job);
+  await expect(pending).rejects.toThrow("DEFTROUTER_API_KEY");
+});
+
+test("save callbacks keep their settings object as receiver", async () => {
+  const steps = [
+    Response.json(quote),
+    Response.json({ id: job }),
+    Response.json({ status: "completed" }),
+    clip(),
+  ];
+  const settings = {
+    apiKey: "test-only",
+    saved: [] as string[],
+    async fetch() {
+      const response = steps.shift();
+      if (!response) throw new Error("unexpected request");
+      return response;
+    },
+    onTask(id: string) {
+      this.saved.push(id);
+    },
+  };
+  const client = createDeftrouter(settings);
+  await generateVideo({
+    model: client.videoModel(modelId),
+    prompt: "pan",
+    providerOptions,
+  });
+  expect(settings.saved).toEqual([job]);
+});
+
+test("retry a broken status stream, never malformed status data", async () => {
+  const interrupted = new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.error(new TypeError("connection closed"));
+      },
+    }),
+  );
+  const { calls, client } = fixture(
+    interrupted,
+    { status: "completed" },
+    clip(),
+  );
+  expect([...(await client.resume(job))]).toEqual([0, 1, 2]);
+  expect(calls.map((c) => c.url)).toEqual([
+    `${root}/${job}`,
+    `${root}/${job}`,
+    `${root}/${job}/content`,
+  ]);
+  for (const invalid of [null, new Response("{"), { status: "cancelled" }]) {
+    const f = fixture(invalid);
+    await expect(f.client.resume(job)).rejects.toThrow();
+    expect(f.calls).toHaveLength(1);
+  }
+}, 6000);
+
+test("never replay a quote, an ambiguous order or a failed download", async () => {
+  for (const failure of [
+    () => new TypeError("disconnected"),
+    () => new Response("", { status: 503 }),
+  ]) {
+    const first = fixture(failure());
+    await expect(generateVideo(first.defaults)).rejects.toThrow();
+    expect(first.calls.map((c) => c.url)).toEqual([`${root}/quote`]);
+    const second = fixture(quote, failure());
+    await expect(generateVideo(second.defaults)).rejects.toThrow(
+      "No confirmed task ID",
+    );
+    expect(second.calls.map((c) => c.url)).toEqual([`${root}/quote`, root]);
+    const third = fixture(
+      quote,
+      { id: job },
+      { status: "completed" },
+      failure(),
+      { status: "completed" },
+      clip(),
+    );
+    await expect(generateVideo(third.defaults)).rejects.toThrow(job);
+    expect([...(await third.client.resume(job))]).toEqual([0, 1, 2]);
+    expect(third.calls.map((c) => c.init.method)).toEqual([
+      "POST",
+      "POST",
+      "GET",
+      "GET",
+      "GET",
+      "GET",
+    ]);
+  }
+});
